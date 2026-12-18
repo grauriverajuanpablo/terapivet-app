@@ -4,18 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TerapiVet">
 <meta name="theme-color" content="#0f766e">
-<title>TerapiVet · Prototipo v1</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>TerapiVet · Prototipo v2.1</title>
 <style>
 :root{--pri:#0f766e;--pri2:#14b8a6;--bg:#f4f7f6;--card:#fff;--txt:#1f2937;--mut:#6b7280;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--bd:#e5e7eb}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:80px}
-header{background:var(--pri);color:#fff;padding:14px 16px calc(14px);padding-top:calc(14px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+header{background:var(--pri);color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
 header h1{margin:0;font-size:20px}
 header small{opacity:.85}
 .demo{background:#fef3c7;color:#92400e;font-size:12px;padding:6px 16px;text-align:center}
 main{padding:14px;max-width:900px;margin:auto}
+h2.sub{font-size:17px;margin:16px 0 8px}
 .card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .card h3{margin:0 0 6px;font-size:16px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
@@ -25,8 +31,9 @@ main{padding:14px;max-width:900px;margin:auto}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
 @media(min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
 .kpi{background:var(--card);border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.kpi b{font-size:22px;display:block;color:var(--pri)}
+.kpi b{font-size:20px;display:block;color:var(--pri)}
 button{font:inherit;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;background:var(--pri);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pri2);outline-offset:2px}
 button.sec{background:#e6f4f2;color:var(--pri)}
 button.sm{padding:6px 10px;font-size:13px}
 button.bad{background:#fee2e2;color:#991b1b}
@@ -39,56 +46,63 @@ nav button.on{color:var(--pri);font-weight:700}
 .alert.bad{border-left-color:var(--bad)}
 .bar{height:8px;background:#e5e7eb;border-radius:8px;overflow:hidden;margin:6px 0}
 .bar i{display:block;height:100%;background:var(--pri2)}
-dialog{border:0;border-radius:16px;padding:0;width:min(520px,94vw);max-height:90vh}
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,94vw);max-height:90vh;background:var(--card);color:var(--txt)}
 dialog::backdrop{background:rgba(0,0,0,.4)}
 .dlg{padding:16px}
 .dlg h2{margin:0 0 12px;font-size:18px}
 label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
-input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:var(--txt)}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:var(--txt)}
 textarea{min-height:70px}
 table{width:100%;border-collapse:collapse;font-size:14px}
-td,th{padding:8px 6px;border-bottom:1px solid var(--bd);text-align:left}
+td,th{padding:8px 6px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
 td.r,th.r{text-align:right}
-.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;z-index:20}
+.pct{display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin:6px 0}
+.pct input{text-align:right}
+.msg{font-size:13px;margin-top:8px;font-weight:600}
+.msg.err{color:var(--bad)}.msg.ok{color:var(--ok)}
+.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
 .ev{border-left:3px solid var(--pri2);padding:6px 10px;margin:8px 0;background:#f8fafc;border-radius:6px;font-size:14px}
+.fondo{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:700px){.fondo{grid-template-columns:repeat(4,1fr)}}
+.fondo div{background:#f0fdfa;border-radius:10px;padding:10px}
+.fondo b{display:block;font-size:17px}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1414;--card:#132222;--txt:#e5e7eb;--mut:#9ca3af;--bd:#244040}
-nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#0b1414}button.sec{background:#1d3a37;color:#5eead4}}
+nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#0b1414}.fondo div{background:#0b1414}button.sec{background:#1d3a37;color:#5eead4}}
 </style>
 </head>
 <body>
-<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal</small></header>
+<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v2.1</small></header>
 <div class="demo">PROTOTIPO con datos ficticios. Los cambios se pierden al recargar.</div>
 <main id="app"></main>
 
 <nav id="nav">
- <button data-v="hoy" class="on"><span>🏠</span>Hoy</button>
- <button data-v="pacientes"><span>🐶</span>Pacientes</button>
- <button data-v="agenda"><span>📅</span>Agenda</button>
- <button data-v="pagos"><span>💰</span>Pagos</button>
- <button data-v="finanzas"><span>📊</span>Finanzas</button>
+ <button type="button" data-v="hoy" class="on"><span>🏠</span>Hoy</button>
+ <button type="button" data-v="pacientes"><span>🐶</span>Pacientes</button>
+ <button type="button" data-v="agenda"><span>📅</span>Agenda</button>
+ <button type="button" data-v="pagos"><span>💰</span>Pagos</button>
+ <button type="button" data-v="finanzas"><span>📊</span>Finanzas</button>
 </nav>
 
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" aria-live="polite"></div>
 
 <script>
 // ===================== CONFIGURACIÓN (según PDF de presupuesto) =====================
 const LUGARES = {
-  consulta:  {nombre:"En consulta", precio:39000},
-  hannover:  {nombre:"Clínica Hannover", precio:41000},
-  domicilio: {nombre:"Domicilio radio urbano La Serena", precio:41000},
-  coquimbo:  {nombre:"Atención en Coquimbo", precio:42000}
+  consulta:  {nombre:"En consulta", precio:39000, dir:"Consulta TerapiVet, La Serena"},
+  hannover:  {nombre:"Clínica Hannover", precio:41000, dir:"Clínica Hannover, La Serena"},
+  domicilio: {nombre:"Domicilio radio urbano La Serena", precio:41000, dir:null},
+  coquimbo:  {nombre:"Atención en Coquimbo", precio:42000, dir:null}
 };
 const PACKS = [ // Solo domicilio radio urbano La Serena
   {ses:4,  precio:155800},
   {ses:8,  precio:295200},
   {ses:12, precio:418200}
 ];
-const REGLAS = {maxDiasEntreSesiones:14, diasSinUsoCierre:60, avisoCierreDias:45};
-const DISTRIB = [ // Porcentajes de ejemplo, pendientes de validar con el contador
-  {k:"Impuesto",pct:15},{k:"Ahorro",pct:10},{k:"Reinversión",pct:20},{k:"Ganancia",pct:55}
-];
+const REGLAS = {maxDiasEntreSesiones:14, diasSinUsoCierre:60, avisoCierreDias:45, duracionMin:60};
+const CAT_GASTO = ["Equipos","Insumos","Transporte","Capacitación","Marketing","Arriendo","Otro"];
+const CUENTAS = ["Cuenta corriente","Cuenta de ahorro","Cuenta vista","Efectivo"];
 const ESTADOS = {
   agendada:{t:"Agendada",c:"t-info"}, confirmada:{t:"Confirmada",c:"t-ok"},
   realizada:{t:"Realizada",c:"t-ok"}, reprogramada:{t:"Reprogramada",c:"t-gray"},
@@ -97,17 +111,37 @@ const ESTADOS = {
 
 // ===================== UTILIDADES =====================
 const HOY = new Date(); HOY.setHours(0,0,0,0);
-const d = n => {const x=new Date(HOY); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10);};
-const clp = n => "$" + Math.round(n).toLocaleString("es-CL");
+const iso = x => `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
+const d = n => {const x=new Date(HOY); x.setDate(x.getDate()+n); return iso(x);};
+const clp = n => {const v=Math.round(Number(n)||0); return (v<0?"−$":"$")+Math.abs(v).toLocaleString("es-CL");};
 const fmt = s => new Date(s+"T12:00").toLocaleDateString("es-CL",{weekday:"short",day:"2-digit",month:"short"});
+const fmtL = s => new Date(s+"T12:00").toLocaleDateString("es-CL",{day:"2-digit",month:"2-digit",year:"numeric"});
 const dias = s => Math.round((HOY - new Date(s+"T00:00"))/86400000);
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Normaliza teléfono para WhatsApp: acepta "+56 9 1234 5678", "912345678", "12345678" o internacional
+function fonoWA(f){
+  let n=String(f||"").replace(/\D/g,"");
+  if(n.startsWith("00")) n=n.slice(2);
+  if(n.length===9 && n[0]==="9") n="56"+n;
+  else if(n.length===8) n="569"+n;
+  if(/^569\d{8}$/.test(n)) return n;
+  if(!n.startsWith("56") && n.length>=10 && n.length<=15) return n; // otros países
+  return null;
+}
 let seq = 100; const id = () => ++seq;
 const $ = s => document.querySelector(s);
-function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2200);}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400);}
+// Reparte un total según porcentajes y ajusta el redondeo para que la suma calce exacta
+function repartir(total, dist){
+  const r = dist.map(x=>({k:x.k,pct:x.pct,monto:Math.round(total*x.pct/100)}));
+  const dif = total - r.reduce((a,x)=>a+x.monto,0);
+  if(dif && r.length){ r[r.length-1].monto += dif; }
+  return r;
+}
 
 // ===================== DATOS FICTICIOS =====================
 const DB = {
+ config:{distrib:[{k:"Impuesto",pct:15},{k:"Ahorro",pct:10},{k:"Reinversión",pct:20},{k:"Ganancia",pct:55}]},
  tutores:[
   {id:1,nombre:"María González",fono:"+56 9 1111 1111",direccion:"Av. del Mar 1234, La Serena"},
   {id:2,nombre:"Pedro Rojas",fono:"+56 9 2222 2222",direccion:"Los Pinos 55, Coquimbo"},
@@ -138,8 +172,16 @@ const DB = {
   {id:10,paciente:2,pack:2,fecha:d(2),hora:"16:00",lugar:"domicilio",estado:"agendada",evolucion:"",precio:0}
  ],
  pagos:[
-  {id:1,paciente:1,pack:1,sesion:null,fecha:d(-20),monto:295200,medio:"Transferencia",doc:"Boleta 1021",separado:true},
-  {id:2,paciente:2,pack:2,sesion:null,fecha:d(-40),monto:155800,medio:"Transferencia",doc:"Boleta 1015",separado:true}
+  {id:1,paciente:1,pack:1,fecha:d(-20),monto:295200,medio:"Transferencia",doc:"Boleta 1021",separacion:1},
+  {id:2,paciente:2,pack:2,fecha:d(-40),monto:155800,medio:"Transferencia",doc:"Boleta 1015",separacion:1},
+  {id:3,paciente:3,pack:null,fecha:d(-2),monto:41000,medio:"Débito",doc:"Boleta 1030",separacion:null}
+ ],
+ separaciones:[
+  {id:1,fecha:d(-14),total:451000,cuenta:"Cuenta de ahorro",nota:"Separación ejemplo",
+   detalle:[{k:"Impuesto",pct:15,monto:67650},{k:"Ahorro",pct:10,monto:45100},{k:"Reinversión",pct:20,monto:90200},{k:"Ganancia",pct:55,monto:248050}]}
+ ],
+ gastos:[
+  {id:1,fecha:d(-10),categoria:"Insumos",descripcion:"Electrodos y gel conductor",monto:28500,doc:"Factura 5521"}
  ]
 };
 
@@ -160,6 +202,13 @@ function saldoSueltas(pid){
   const pag = DB.pagos.filter(p=>p.paciente===pid && !p.pack).reduce((a,p)=>a+p.monto,0);
   return deuda-pag;
 }
+// Fondo acumulado por concepto = todo lo separado. Reinversión además descuenta los gastos.
+function fondos(){
+  const f = {};
+  DB.separaciones.forEach(s=>s.detalle.forEach(x=>{f[x.k]=(f[x.k]||0)+x.monto;}));
+  const gastos = DB.gastos.reduce((a,g)=>a+g.monto,0);
+  return {f, gastos, reinvDisponible:(f["Reinversión"]||0)-gastos};
+}
 function alertas(){
   const out=[];
   DB.packs.filter(k=>k.estado==="Activo").forEach(k=>{
@@ -171,7 +220,43 @@ function alertas(){
     if(i.saldo>0) out.push({c:"",t:`${p.nombre}: pack con saldo pendiente de ${clp(i.saldo)}.`});
   });
   DB.pacientes.forEach(p=>{const s=saldoSueltas(p.id); if(s>0) out.push({c:"",t:`${p.nombre}: sesiones sueltas por cobrar ${clp(s)}.`});});
+  const fd=fondos(); if(fd.reinvDisponible<0) out.push({c:"bad",t:`Los gastos superan el fondo de Reinversión en ${clp(-fd.reinvDisponible)}.`});
   return out;
+}
+
+// ===================== CALENDARIO (sin servidor) =====================
+function datosEvento(s){
+  const p=pac(s.paciente), t=tutorDe(p), L=LUGARES[s.lugar];
+  const [h,m]=s.hora.split(":").map(Number);
+  const ini=new Date(s.fecha+"T00:00"); ini.setHours(h,m,0,0);
+  const fin=new Date(ini.getTime()+REGLAS.duracionMin*60000);
+  const ubic = L.dir || t.direccion || L.nombre;
+  const titulo=`TerapiVet · ${p.nombre} (${p.especie})`;
+  const desc=`Fisioterapia ${p.nombre}. Tutor: ${t.nombre} ${t.fono||""}. Lugar: ${L.nombre}.`;
+  return {ini,fin,ubic,titulo,desc};
+}
+const stamp = x => `${x.getFullYear()}${String(x.getMonth()+1).padStart(2,"0")}${String(x.getDate()).padStart(2,"0")}T${String(x.getHours()).padStart(2,"0")}${String(x.getMinutes()).padStart(2,"0")}00`;
+const icsEsc = s => String(s).replace(/\\/g,"\\\\").replace(/[,;]/g,m=>"\\"+m).replace(/\n/g,"\\n");
+function descargarICS(s){
+  const e=datosEvento(s);
+  const ahora=new Date(); const utc=ahora.toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
+  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//TerapiVet//Prototipo v2.1//ES","CALSCALE:GREGORIAN","METHOD:PUBLISH",
+    "BEGIN:VEVENT",`UID:terapivet-sesion-${s.id}-${s.fecha}@terapivet`,`DTSTAMP:${utc}`,
+    `DTSTART:${stamp(e.ini)}`,`DTEND:${stamp(e.fin)}`,`SUMMARY:${icsEsc(e.titulo)}`,
+    `LOCATION:${icsEsc(e.ubic)}`,`DESCRIPTION:${icsEsc(e.desc)}`,
+    "BEGIN:VALARM","TRIGGER:-PT60M","ACTION:DISPLAY","DESCRIPTION:Sesión TerapiVet en 1 hora","END:VALARM",
+    "END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const blob=new Blob([ics],{type:"text/calendar;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a"); a.href=url; a.download=`TerapiVet_${pac(s.paciente).nombre}_${s.fecha}.ics`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+  toast("Archivo de calendario generado");
+}
+function urlGoogle(s){
+  const e=datosEvento(s);
+  const q=new URLSearchParams({action:"TEMPLATE",text:e.titulo,dates:`${stamp(e.ini)}/${stamp(e.fin)}`,ctz:"America/Santiago",location:e.ubic,details:e.desc});
+  return "https://calendar.google.com/calendar/render?"+q.toString();
 }
 
 // ===================== VISTAS =====================
@@ -186,13 +271,15 @@ function sesionCard(s, conPaciente=true){
    <div class="mut">${pk?`Pack ${pk.sesiones} sesiones · quedan ${packInfo(pk).pendientes}`:`Sesión suelta · ${clp(s.precio)}`}</div>
    </div><span class="tag ${e.c}">${e.t}</span></div>
    ${s.evolucion?`<div class="ev">${esc(s.evolucion)}</div>`:""}
+   ${s.wa&&abierta?`<div class="mut">💬 WhatsApp abierto: ${esc(s.wa)}</div>`:""}
    ${abierta?`<div class="actions">
-     ${s.estado==="agendada"?`<button class="sm sec" data-a="confirmar" data-id="${s.id}">✔ Confirmar</button>`:""}
-     <button class="sm" data-a="realizar" data-id="${s.id}">Realizada + evolución</button>
-     <button class="sm sec" data-a="cancelar" data-id="${s.id}">Cancelación / inasistencia</button>
-     <button class="sm sec" data-a="whatsapp" data-id="${s.id}">💬 Mensaje</button>
+     ${s.estado==="agendada"?`<button type="button" class="sm sec" data-a="confirmar" data-id="${s.id}">✔ Confirmar</button>`:""}
+     <button type="button" class="sm" data-a="realizar" data-id="${s.id}">Realizada + evolución</button>
+     <button type="button" class="sm sec" data-a="cancelar" data-id="${s.id}">Cancelación / inasistencia</button>
+     <button type="button" class="sm sec" data-a="whatsapp" data-id="${s.id}">💬 WhatsApp</button>
+     <button type="button" class="sm sec" data-a="calendario" data-id="${s.id}">📅 Agregar al calendario</button>
    </div>`:""}
-   ${conPaciente?`<div class="actions"><button class="sm sec" data-a="ficha" data-id="${p.id}">Ver ficha</button></div>`:""}
+   ${conPaciente?`<div class="actions"><button type="button" class="sm sec" data-a="ficha" data-id="${p.id}">Ver ficha</button></div>`:""}
   </div>`;
 }
 function vHoy(){
@@ -204,56 +291,79 @@ function vHoy(){
    <div class="kpi"><b>${sem}</b><span class="mut">Próximos 7 días</span></div>
    <div class="kpi"><b>${DB.packs.filter(k=>k.estado==="Activo").length}</b><span class="mut">Packs activos</span></div>
    <div class="kpi"><b>${al.length}</b><span class="mut">Alertas</span></div></div>
-   <div class="actions" style="margin-bottom:12px"><button data-a="nuevoPaciente">+ Paciente</button><button data-a="agendar">+ Agendar sesión</button></div>
-   <h2 style="font-size:17px">Hoy, ${fmt(d(0))}</h2>
+   <div class="actions" style="margin-bottom:12px"><button type="button" data-a="nuevoPaciente">+ Paciente</button><button type="button" data-a="agendar">+ Agendar sesión</button></div>
+   <h2 class="sub">Hoy, ${fmt(d(0))}</h2>
    ${hoy.length?hoy.map(s=>sesionCard(s)).join(""):`<div class="card mut">Sin sesiones hoy.</div>`}
-   <h2 style="font-size:17px">Alertas</h2>
-   ${al.length?al.map(a=>`<div class="card alert ${a.c}">${esc(a.t)}${a.pack?`<div class="actions"><button class="sm bad" data-a="cerrarPack" data-id="${a.pack}">Cerrar pack por inactividad</button></div>`:""}</div>`).join(""):`<div class="card mut">Sin alertas.</div>`}`;
+   <h2 class="sub">Alertas</h2>
+   ${al.length?al.map(a=>`<div class="card alert ${a.c}">${esc(a.t)}${a.pack?`<div class="actions"><button type="button" class="sm bad" data-a="cerrarPack" data-id="${a.pack}">Cerrar pack por inactividad</button></div>`:""}</div>`).join(""):`<div class="card mut">Sin alertas.</div>`}`;
 }
 function vPacientes(){
-  return `<div class="actions" style="margin-bottom:12px"><button data-a="nuevoPaciente">+ Nuevo paciente</button></div>
+  return `<div class="actions" style="margin-bottom:12px"><button type="button" data-a="nuevoPaciente">+ Nuevo paciente</button></div>
   ${DB.pacientes.map(p=>{const t=tutorDe(p), pk=packActivo(p.id); const i=pk?packInfo(pk):null;
    return `<div class="card"><div class="row"><div><h3>${esc(p.nombre)} <span class="mut">${esc(p.especie)} · ${esc(p.raza)}</span></h3>
    <div class="mut">Tutor: ${esc(t.nombre)} · ${esc(t.fono)}</div></div>
    ${pk?`<span class="tag t-info">Pack ${i.usadas}/${pk.sesiones}</span>`:`<span class="tag t-gray">Sin pack</span>`}</div>
-   ${pk?`<div class="bar"><i style="width:${i.usadas/pk.sesiones*100}%"></i></div>`:""}
+   ${pk?`<div class="bar"><i style="width:${Math.min(100,i.usadas/pk.sesiones*100)}%"></i></div>`:""}
    <div class="mut">${esc(p.diagnostico)}</div>
-   <div class="actions"><button class="sm" data-a="ficha" data-id="${p.id}">Ficha clínica</button>
-   ${!pk?`<button class="sm sec" data-a="venderPack" data-id="${p.id}">Vender pack</button>`:""}</div></div>`;}).join("")}`;
+   <div class="actions"><button type="button" class="sm" data-a="ficha" data-id="${p.id}">Ficha clínica</button>
+   ${!pk?`<button type="button" class="sm sec" data-a="venderPack" data-id="${p.id}">Vender pack</button>`:""}</div></div>`;}).join("")}`;
 }
 function vAgenda(){
-  let html=`<div class="actions" style="margin-bottom:12px"><button data-a="agendar">+ Agendar sesión</button></div>`;
-  for(let i=-7;i<=14;i++){
-    const f=d(i), ses=DB.sesiones.filter(s=>s.fecha===f).sort((a,b)=>a.hora.localeCompare(b.hora));
-    if(!ses.length) continue;
-    html+=`<h2 style="font-size:15px;margin:14px 0 6px">${i===0?"Hoy · ":""}${fmt(f)}</h2>`+ses.map(s=>sesionCard(s,false)).join("");
-  }
+  let html=`<div class="actions" style="margin-bottom:12px"><button type="button" data-a="agendar">+ Agendar sesión</button></div>`;
+  const fechas=[...new Set(DB.sesiones.map(s=>s.fecha))].filter(f=>f>=d(-7)).sort();
+  if(!fechas.length) html+=`<div class="card mut">Sin sesiones.</div>`;
+  fechas.forEach(f=>{
+    const ses=DB.sesiones.filter(s=>s.fecha===f).sort((a,b)=>a.hora.localeCompare(b.hora));
+    html+=`<h2 class="sub" style="font-size:15px">${f===d(0)?"Hoy · ":""}${fmt(f)}</h2>`+ses.map(s=>sesionCard(s,false)).join("");
+  });
   return html;
 }
 function vPagos(){
   const deudas=[];
   DB.packs.forEach(k=>{const i=packInfo(k); if(i.saldo>0) deudas.push({p:pac(k.paciente),txt:`Pack ${k.sesiones} sesiones`,m:i.saldo});});
   DB.pacientes.forEach(p=>{const s=saldoSueltas(p.id); if(s>0) deudas.push({p,txt:"Sesiones sueltas",m:s});});
-  return `<div class="actions" style="margin-bottom:12px"><button data-a="pago">+ Registrar pago</button></div>
+  return `<div class="actions" style="margin-bottom:12px"><button type="button" data-a="pago">+ Registrar pago</button></div>
   <div class="card"><h3>Saldos por cobrar</h3>${deudas.length?`<table>${deudas.map(x=>`<tr><td>${esc(x.p.nombre)}<div class="mut">${x.txt}</div></td><td class="r"><b>${clp(x.m)}</b></td></tr>`).join("")}</table>`:`<div class="mut">Sin saldos pendientes.</div>`}</div>
   <div class="card"><h3>Pagos recibidos</h3><table><tr><th>Fecha</th><th>Paciente</th><th>Doc.</th><th class="r">Monto</th></tr>
-  ${[...DB.pagos].sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(p=>`<tr><td>${fmt(p.fecha)}</td><td>${esc(pac(p.paciente).nombre)}<div class="mut">${esc(p.medio)}</div></td><td>${esc(p.doc||"—")}</td><td class="r">${clp(p.monto)}</td></tr>`).join("")}</table></div>`;
+  ${[...DB.pagos].sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(p=>`<tr><td>${fmt(p.fecha)}</td><td>${esc(pac(p.paciente).nombre)}<div class="mut">${esc(p.medio)}${p.separacion?" · separado":" · por separar"}</div></td><td>${esc(p.doc||"—")}</td><td class="r">${clp(p.monto)}</td></tr>`).join("")}</table></div>`;
 }
 function vFinanzas(){
   const ini=d(-((HOY.getDay()+6)%7)); // lunes de esta semana
   const semana=DB.pagos.filter(p=>p.fecha>=ini).reduce((a,p)=>a+p.monto,0);
   const mes=DB.pagos.filter(p=>p.fecha.slice(0,7)===d(0).slice(0,7)).reduce((a,p)=>a+p.monto,0);
-  const pend=DB.pagos.filter(p=>!p.separado);
+  const pend=DB.pagos.filter(p=>!p.separacion);
   const totPend=pend.reduce((a,p)=>a+p.monto,0);
+  const rep=repartir(totPend,DB.config.distrib);
+  const fd=fondos();
+  const gastosMes=DB.gastos.filter(g=>g.fecha.slice(0,7)===d(0).slice(0,7)).reduce((a,g)=>a+g.monto,0);
   return `<div class="kpis"><div class="kpi"><b>${clp(semana)}</b><span class="mut">Recibido esta semana</span></div>
    <div class="kpi"><b>${clp(mes)}</b><span class="mut">Recibido este mes</span></div>
    <div class="kpi"><b>${clp(totPend)}</b><span class="mut">Por separar</span></div>
-   <div class="kpi"><b>${DB.sesiones.filter(s=>s.estado==="realizada").length}</b><span class="mut">Sesiones realizadas</span></div></div>
-  <div class="card"><h3>Distribución de pagos aún no separados</h3>
-   <p class="mut">Se calcula solo sobre pagos recibidos. Porcentajes de ejemplo, pendientes de validar con el contador de la LTDA.</p>
-   <table>${DISTRIB.map(x=>`<tr><td>${x.k}</td><td class="r">${x.pct}%</td><td class="r"><b>${clp(totPend*x.pct/100)}</b></td></tr>`).join("")}
+   <div class="kpi"><b>${clp(gastosMes)}</b><span class="mut">Gastos del mes</span></div></div>
+
+  <div class="card"><h3>1. Dinero por separar</h3>
+   <p class="mut">Solo pagos recibidos que aún no se han separado (${pend.length} pago${pend.length===1?"":"s"}). Porcentajes de ejemplo, pendientes de validar con el contador de la LTDA.</p>
+   <table>${rep.map(x=>`<tr><td>${esc(x.k)}</td><td class="r">${x.pct}%</td><td class="r"><b>${clp(x.monto)}</b></td></tr>`).join("")}
    <tr><td><b>Total</b></td><td class="r">100%</td><td class="r"><b>${clp(totPend)}</b></td></tr></table>
-   ${pend.length?`<div class="actions"><button data-a="separar">Marcar como separado</button></div>`:""}</div>
+   <div class="actions">${pend.length?`<button type="button" data-a="separar">Registrar separación</button>`:`<span class="mut">No hay pagos pendientes de separar.</span>`}
+   <button type="button" class="sec" data-a="porcentajes">⚙ Editar porcentajes</button></div></div>
+
+  <div class="card"><h3>2. Fondos acumulados</h3>
+   <div class="fondo">${DB.config.distrib.map(x=>`<div><span class="mut">${esc(x.k)}</span><b>${clp(fd.f[x.k]||0)}</b></div>`).join("")}</div>
+   <table style="margin-top:10px"><tr><td>Reinversión separada</td><td class="r">${clp(fd.f["Reinversión"]||0)}</td></tr>
+   <tr><td>Gastos registrados</td><td class="r">− ${clp(fd.gastos)}</td></tr>
+   <tr><td><b>Reinversión disponible</b></td><td class="r"><b style="color:${fd.reinvDisponible<0?"var(--bad)":"var(--ok)"}">${clp(fd.reinvDisponible)}</b></td></tr></table></div>
+
+  <div class="card"><div class="row"><h3>3. Gastos</h3><button type="button" class="sm" data-a="gasto">+ Registrar gasto</button></div>
+   ${DB.gastos.length?`<table><tr><th>Fecha</th><th>Detalle</th><th class="r">Monto</th><th></th></tr>
+   ${[...DB.gastos].sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(g=>`<tr><td>${fmt(g.fecha)}</td><td>${esc(g.descripcion)}<div class="mut">${esc(g.categoria)}${g.doc?" · "+esc(g.doc):""}</div></td><td class="r">${clp(g.monto)}</td><td class="r"><button type="button" class="sm bad" data-a="borrarGasto" data-id="${g.id}" aria-label="Eliminar gasto">✕</button></td></tr>`).join("")}</table>`:`<div class="mut">Sin gastos registrados.</div>`}
+   <p class="mut">Los gastos se descuentan del fondo de Reinversión.</p></div>
+
+  <div class="card"><h3>4. Historial de separaciones</h3>
+   ${DB.separaciones.length?[...DB.separaciones].sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.id-a.id).map(s=>`<div class="ev"><div class="row"><b>${fmtL(s.fecha)}</b><b>${clp(s.total)}</b></div>
+    <div class="mut">${esc(s.cuenta)}${s.nota?" · "+esc(s.nota):""}</div>
+    <div class="mut">${s.detalle.map(x=>`${esc(x.k)} ${x.pct}%: ${clp(x.monto)}`).join(" · ")}</div></div>`).join(""):`<div class="mut">Aún no hay separaciones.</div>`}</div>
+
   <div class="card"><h3>Tarifas vigentes</h3><table>
    ${Object.values(LUGARES).map(l=>`<tr><td>Sesión · ${l.nombre}</td><td class="r">${clp(l.precio)}</td></tr>`).join("")}
    ${PACKS.map(p=>`<tr><td>Pack ${p.ses} sesiones a domicilio La Serena</td><td class="r">${clp(p.precio)}</td></tr>`).join("")}</table></div>`;
@@ -265,66 +375,77 @@ function render(){
 
 // ===================== DIÁLOGOS =====================
 const dlg=$("#dlg");
-function abrir(html,onOk){
-  $("#dlgBody").innerHTML = `<form id="f">${html}<div class="actions" style="justify-content:flex-end;margin-top:16px">
-   <button type="button" class="sec" id="cerrar">Cancelar</button>${onOk?`<button type="submit">Guardar</button>`:""}</div></form>`;
-  $("#cerrar").onclick=()=>dlg.close();
-  $("#f").onsubmit=e=>{e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target)); if(onOk(fd)!==false){dlg.close();render();}};
+function abrir(html,onOk,txtOk="Guardar"){
+  $("#dlgBody").innerHTML = `<form id="f" novalidate>${html}<div class="msg err" id="fmsg" aria-live="polite"></div><div class="actions" style="justify-content:flex-end;margin-top:16px">
+   <button type="button" class="sec" id="cerrar">${onOk?"Cancelar":"Cerrar"}</button>${onOk?`<button type="submit">${txtOk}</button>`:""}</div></form>`;
+  $("#cerrar").addEventListener("click",()=>dlg.close());
+  $("#f").addEventListener("submit",e=>{e.preventDefault(); if(!onOk) return;
+    const fd=Object.fromEntries(new FormData(e.target));
+    const r=onOk(fd); if(typeof r==="string"){$("#fmsg").textContent=r;return;}
+    dlg.close();render();});
   dlg.showModal();
 }
 const optPac = () => DB.pacientes.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(tutorDe(p).nombre)})</option>`).join("");
 const optLug = () => Object.entries(LUGARES).map(([k,l])=>`<option value="${k}">${l.nombre} · ${clp(l.precio)}</option>`).join("");
+const montoOK = v => {const m=Math.round(Number(String(v).replace(/[.\s$]/g,"").replace(",","."))); return Number.isFinite(m)&&m>0&&m<=100000000?m:null;};
 
 const ACC = {
  nuevoPaciente(){
   abrir(`<h2>Nuevo paciente</h2>
-   <label>Nombre del paciente</label><input name="nombre" required>
-   <label>Especie</label><select name="especie"><option>Perro</option><option>Gato</option><option>Otro</option></select>
-   <label>Raza</label><input name="raza"><label>Edad</label><input name="edad"><label>Peso</label><input name="peso">
-   <label>Veterinario tratante</label><input name="vet">
-   <label>Tutor</label><input name="tutor" required><label>Teléfono</label><input name="fono" type="tel">
-   <label>Dirección</label><input name="direccion">
-   <label>Diagnóstico (evaluación inicial)</label><textarea name="diagnostico"></textarea>
-   <label>Plan de tratamiento</label><textarea name="plan"></textarea>`, f=>{
+   <label for="n1">Nombre del paciente</label><input id="n1" name="nombre">
+   <label for="n2">Especie</label><select id="n2" name="especie"><option>Perro</option><option>Gato</option><option>Otro</option></select>
+   <label for="n3">Raza</label><input id="n3" name="raza"><label for="n4">Edad</label><input id="n4" name="edad"><label for="n5">Peso</label><input id="n5" name="peso">
+   <label for="n6">Veterinario tratante</label><input id="n6" name="vet">
+   <label for="n7">Tutor</label><input id="n7" name="tutor"><label for="n8">Teléfono</label><input id="n8" name="fono" type="tel">
+   <label for="n9">Dirección</label><input id="n9" name="direccion">
+   <label for="n10">Diagnóstico (evaluación inicial)</label><textarea id="n10" name="diagnostico"></textarea>
+   <label for="n11">Plan de tratamiento</label><textarea id="n11" name="plan"></textarea>`, f=>{
+    if(!f.nombre.trim()||!f.tutor.trim()) return "Ingresa el nombre del paciente y del tutor.";
     const t={id:id(),nombre:f.tutor.trim(),fono:f.fono,direccion:f.direccion}; DB.tutores.push(t);
     DB.pacientes.push({id:id(),tutor:t.id,nombre:f.nombre.trim(),especie:f.especie,raza:f.raza,edad:f.edad,peso:f.peso,vet:f.vet,diagnostico:f.diagnostico,plan:f.plan});
     toast("Paciente registrado");
   });
  },
  agendar(){
-  abrir(`<h2>Agendar sesión</h2><label>Paciente</label><select name="paciente">${optPac()}</select>
-   <label>Fecha</label><input type="date" name="fecha" value="${d(1)}" required>
-   <label>Hora</label><input type="time" name="hora" value="10:00" required>
-   <label>Lugar</label><select name="lugar">${optLug()}</select>
+  abrir(`<h2>Agendar sesión</h2><label for="a1">Paciente</label><select id="a1" name="paciente">${optPac()}</select>
+   <label for="a2">Fecha</label><input id="a2" type="date" name="fecha" value="${d(1)}">
+   <label for="a3">Hora</label><input id="a3" type="time" name="hora" value="10:00">
+   <label for="a4">Lugar</label><select id="a4" name="lugar">${optLug()}</select>
    <p class="mut">Si el paciente tiene un pack activo, la sesión se asocia a él automáticamente.</p>`, f=>{
+    if(!f.fecha||!f.hora) return "Ingresa fecha y hora.";
     const pid=+f.paciente, pk=packActivo(pid);
     if(pk){const futuras=DB.sesiones.filter(s=>s.pack===pk.id&&["agendada","confirmada"].includes(s.estado)).length;
-      if(packInfo(pk).pendientes-futuras<=0){alert("El pack ya tiene todas sus sesiones restantes agendadas.");return false;}}
-    DB.sesiones.push({id:id(),paciente:pid,pack:pk?pk.id:null,fecha:f.fecha,hora:f.hora,lugar:f.lugar,estado:"agendada",evolucion:"",precio:pk?0:LUGARES[f.lugar].precio});
-    toast(pk?"Sesión agendada (pack)":"Sesión suelta agendada");
+      if(packInfo(pk).pendientes-futuras<=0) return "El pack ya tiene todas sus sesiones restantes agendadas.";}
+    const choque=DB.sesiones.find(s=>s.fecha===f.fecha&&s.hora===f.hora&&["agendada","confirmada"].includes(s.estado));
+    if(choque) return `Ya hay una sesión de ${pac(choque.paciente).nombre} a esa hora.`;
+    const nueva={id:id(),paciente:pid,pack:pk?pk.id:null,fecha:f.fecha,hora:f.hora,lugar:f.lugar,estado:"agendada",evolucion:"",precio:pk?0:LUGARES[f.lugar].precio};
+    DB.sesiones.push(nueva);
+    toast(pk?"Sesión agendada (pack). Puedes agregarla al calendario.":"Sesión suelta agendada. Puedes agregarla al calendario.");
   });
  },
  confirmar(i){DB.sesiones.find(s=>s.id===i).estado="confirmada";toast("Sesión confirmada");render();},
  realizar(i){
   const s=DB.sesiones.find(x=>x.id===i);
   abrir(`<h2>Sesión realizada · ${esc(pac(s.paciente).nombre)}</h2>
-   <label>Técnicas aplicadas</label><input name="tec" placeholder="Masoterapia, TENS, magnetoterapia...">
-   <label>Dolor (0 a 10)</label><input type="number" name="dolor" min="0" max="10">
-   <label>Evolución y observaciones</label><textarea name="evo" required></textarea>
+   <label for="r1">Técnicas aplicadas</label><input id="r1" name="tec" placeholder="Masoterapia, TENS, magnetoterapia...">
+   <label for="r2">Dolor (0 a 10)</label><input id="r2" type="number" name="dolor" min="0" max="10" inputmode="numeric">
+   <label for="r3">Evolución y observaciones</label><textarea id="r3" name="evo"></textarea>
    <p class="mut">${s.pack?"Esta sesión descontará 1 del pack.":"Sesión suelta: quedará como saldo por cobrar si no está pagada."}</p>`, f=>{
-    const dol=f.dolor===""?"":` Dolor ${Math.min(10,Math.max(0,+f.dolor))}/10.`;
-    s.estado="realizada"; s.evolucion=(f.tec?f.tec.trim()+". ":"")+f.evo.trim()+dol;
+    if(!f.evo.trim()) return "Escribe la evolución u observaciones.";
+    const n=f.dolor===""?null:Number(f.dolor);
+    if(n!==null&&(!Number.isFinite(n)||n<0||n>10)) return "El dolor debe estar entre 0 y 10.";
+    s.estado="realizada"; s.evolucion=(f.tec.trim()?f.tec.trim()+". ":"")+f.evo.trim()+(n!==null?` Dolor ${Math.round(n)}/10.`:"");
     if(s.pack){const pk=DB.packs.find(k=>k.id===s.pack); if(packInfo(pk).pendientes<=0){pk.estado="Finalizado";toast("Pack finalizado ✅");return;}}
     toast("Sesión registrada");
   });
  },
  cancelar(i){
   const s=DB.sesiones.find(x=>x.id===i);
-  abrir(`<h2>Cancelación o inasistencia</h2><label>Tipo</label><select name="t">
+  abrir(`<h2>Cancelación o inasistencia</h2><label for="c1">Tipo</label><select id="c1" name="t">
    <option value="reprogramada">Cancelación con aviso (reprogramar)</option>
    <option value="tardia">Cancelación tardía</option><option value="noasistio">No se presentó</option></select>
-   <label>Nueva fecha (opcional)</label><input type="date" name="nf"><label>Nueva hora</label><input type="time" name="nh" value="${s.hora}">
-   <p class="mut">No descuenta sesión del pack. La penalidad, si corresponde, se cobra fuera de la app.</p>`, f=>{
+   <label for="c2">Nueva fecha (opcional)</label><input id="c2" type="date" name="nf"><label for="c3">Nueva hora</label><input id="c3" type="time" name="nh" value="${s.hora}">
+   <p class="mut">No descuenta sesión del pack. La penalidad, si corresponde, se cobra fuera de la app. Si ya estaba en tu calendario, elimina ese evento y agrega el nuevo.</p>`, f=>{
     s.estado=f.t;
     if(f.nf) DB.sesiones.push({...s,id:id(),fecha:f.nf,hora:f.nh||s.hora,estado:"agendada",evolucion:""});
     toast(f.nf?"Registrada y reagendada":"Registrada, sin descontar del pack");
@@ -332,13 +453,56 @@ const ACC = {
  },
  whatsapp(i){
   const s=DB.sesiones.find(x=>x.id===i), p=pac(s.paciente), t=tutorDe(p);
-  const msg=`Hola ${t.nombre.split(" ")[0]}, te escribo para confirmar la sesión de fisioterapia de ${p.nombre} el ${fmt(s.fecha)} a las ${s.hora} (${LUGARES[s.lugar].nombre}). ¿Me confirmas, por favor? 🐾`;
-  abrir(`<h2>Mensaje para ${esc(t.nombre)}</h2><textarea style="min-height:120px">${esc(msg)}</textarea>
-   <p class="mut">En la versión real, un botón abrirá WhatsApp con este mensaje listo para revisar y enviar.</p>`);
+  const nom=(t.nombre||"").split(" ")[0], L=LUGARES[s.lugar];
+  const pk=s.pack?DB.packs.find(k=>k.id===s.pack):null;
+  const PL={
+   confirmar:`Hola ${nom}, te escribo para confirmar la sesión de fisioterapia de ${p.nombre} el ${fmt(s.fecha)} a las ${s.hora} (${L.nombre}). ¿Me confirmas, por favor? 🐾`,
+   recordar:`Hola ${nom}, te recuerdo la sesión de fisioterapia de ${p.nombre} el ${fmt(s.fecha)} a las ${s.hora} (${L.nombre}). Cualquier cambio, avísame con anticipación, por favor. ¡Nos vemos! 🐾`,
+   reprogramar:`Hola ${nom}, necesito reprogramar la sesión de ${p.nombre} del ${fmt(s.fecha)} a las ${s.hora}. ¿Qué día y horario te acomoda? 🐾`,
+   saldo:pk?`Hola ${nom}, te comento que a ${p.nombre} le quedan ${packInfo(pk).pendientes} sesiones de su pack. Recuerda que el pack debe usarse sin dejar más de 2 semanas entre sesiones. 🐾`:`Hola ${nom}, te escribo por la sesión de ${p.nombre}. 🐾`
+  };
+  abrir(`<h2>💬 WhatsApp a ${esc(t.nombre)}</h2>
+   <label for="w1">Tipo de mensaje</label><select id="w1">
+    <option value="confirmar">Confirmar sesión</option><option value="recordar">Recordatorio</option>
+    <option value="reprogramar">Reprogramar</option><option value="saldo">${pk?"Sesiones restantes del pack":"Mensaje general"}</option></select>
+   <label for="w2">Teléfono del tutor</label><input id="w2" type="tel" value="${esc(t.fono||"")}" placeholder="+56 9 1234 5678">
+   <label for="w3">Mensaje (puedes editarlo)</label><textarea id="w3" style="min-height:130px">${esc(PL.confirmar)}</textarea>
+   <div class="msg" id="wmsg" aria-live="polite"></div>
+   <div class="actions" style="flex-direction:column;align-items:stretch">
+    <a id="wGo" target="_blank" rel="noopener" style="text-decoration:none"><button type="button" style="width:100%;background:#25D366">Abrir en WhatsApp</button></a>
+   </div>
+   ${s.wa?`<p class="mut">Último mensaje abierto: ${esc(s.wa)}</p>`:""}
+   <p class="mut">Se abre WhatsApp con el chat y el mensaje listos. Tu esposa revisa y toca Enviar.</p>`);
+  const upd=()=>{
+    const n=fonoWA($("#w2").value), txt=$("#w3").value.trim(), m=$("#wmsg"), a=$("#wGo");
+    if(!n){m.className="msg err";m.textContent="Teléfono no válido. Usa un celular chileno, por ejemplo +56 9 1234 5678.";a.removeAttribute("href");a.style.opacity=.5;return;}
+    if(!txt){m.className="msg err";m.textContent="El mensaje está vacío.";a.removeAttribute("href");a.style.opacity=.5;return;}
+    m.textContent="";a.style.opacity=1;a.href=`https://wa.me/${n}?text=${encodeURIComponent(txt)}`;
+  };
+  $("#w1").addEventListener("change",e=>{$("#w3").value=PL[e.target.value];upd();});
+  $("#w2").addEventListener("input",upd); $("#w3").addEventListener("input",upd);
+  $("#wGo").addEventListener("click",e=>{
+    if(!$("#wGo").href){e.preventDefault();return;}
+    const tel=$("#w2").value.trim(); if(tel && tel!==t.fono) t.fono=tel; // guarda el teléfono corregido
+    const ahora=new Date(); s.wa=`${fmtL(iso(ahora))} ${String(ahora.getHours()).padStart(2,"0")}:${String(ahora.getMinutes()).padStart(2,"0")}`;
+    setTimeout(()=>{dlg.close();render();toast("WhatsApp abierto. Recuerda tocar Enviar.");},300);
+  });
+  upd();
+ },
+ calendario(i){
+  const s=DB.sesiones.find(x=>x.id===i), e=datosEvento(s);
+  abrir(`<h2>📅 Agregar al calendario</h2>
+   <div class="ev"><b>${esc(e.titulo)}</b><br>${fmt(s.fecha)} · ${s.hora} (${REGLAS.duracionMin} min)<br>${esc(e.ubic)}</div>
+   <div class="actions" style="flex-direction:column;align-items:stretch">
+    <button type="button" id="calApple">🍎 Calendario de Apple (iPhone / Mac)</button>
+    <a id="calGoogle" href="${esc(urlGoogle(s))}" target="_blank" rel="noopener" style="text-decoration:none"><button type="button" class="sec" style="width:100%">🟢 Google Calendar</button></a>
+   </div>
+   <p class="mut">Apple descarga un archivo .ics: ábrelo y toca "Agregar". Incluye aviso 1 hora antes. Si la sesión se reagenda, hay que actualizar el evento a mano (la sincronización automática llega en la Etapa 8).</p>`);
+  $("#calApple").addEventListener("click",()=>descargarICS(s));
  },
  ficha(i){
   const p=pac(i), t=tutorDe(p), pks=DB.packs.filter(k=>k.paciente===i);
-  const ses=DB.sesiones.filter(s=>s.paciente===i&&s.estado!=="agendada"&&s.estado!=="confirmada").sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const ses=DB.sesiones.filter(s=>s.paciente===i&&!["agendada","confirmada"].includes(s.estado)).sort((a,b)=>b.fecha.localeCompare(a.fecha));
   abrir(`<h2>🐾 ${esc(p.nombre)}</h2>
    <div class="mut">${esc(p.especie)} · ${esc(p.raza)} · ${esc(p.edad)} · ${esc(p.peso)}</div>
    <div class="mut">Veterinario tratante: ${esc(p.vet||"—")}</div>
@@ -350,28 +514,78 @@ const ACC = {
  },
  venderPack(i){
   abrir(`<h2>Vender pack · ${esc(pac(i).nombre)}</h2><p class="mut">Packs a domicilio, radio urbano La Serena. Se pagan al contratar.</p>
-   <label>Pack</label><select name="k">${PACKS.map((p,j)=>`<option value="${j}">${p.ses} sesiones · ${clp(p.precio)}</option>`).join("")}</select>
-   <label>Medio de pago</label><select name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select>
-   <label>N° de boleta</label><input name="doc">`, f=>{
+   <label for="v1">Pack</label><select id="v1" name="k">${PACKS.map((p,j)=>`<option value="${j}">${p.ses} sesiones · ${clp(p.precio)}</option>`).join("")}</select>
+   <label for="v2">Medio de pago</label><select id="v2" name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select>
+   <label for="v3">N° de boleta</label><input id="v3" name="doc">`, f=>{
     const pl=PACKS[+f.k]; const pk={id:id(),paciente:i,sesiones:pl.ses,precio:pl.precio,inicio:d(0),estado:"Activo"};
     DB.packs.push(pk);
-    DB.pagos.push({id:id(),paciente:i,pack:pk.id,sesion:null,fecha:d(0),monto:pl.precio,medio:f.medio,doc:f.doc,separado:false});
+    DB.pagos.push({id:id(),paciente:i,pack:pk.id,fecha:d(0),monto:pl.precio,medio:f.medio,doc:f.doc,separacion:null});
     toast("Pack vendido y pagado");
   });
  },
  pago(){
-  abrir(`<h2>Registrar pago</h2><label>Paciente</label><select name="paciente">${optPac()}</select>
-   <label>Monto (CLP)</label><input type="number" name="monto" min="1" step="1" required>
-   <label>Medio</label><select name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select>
-   <label>N° de boleta</label><input name="doc">
+  abrir(`<h2>Registrar pago</h2><label for="p1">Paciente</label><select id="p1" name="paciente">${optPac()}</select>
+   <label for="p2">Monto (CLP)</label><input id="p2" name="monto" inputmode="numeric" placeholder="41000">
+   <label for="p3">Medio</label><select id="p3" name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select>
+   <label for="p4">N° de boleta</label><input id="p4" name="doc">
    <p class="mut">Se aplica al saldo del pack activo si existe; si no, a sesiones sueltas.</p>`, f=>{
-    const m=Math.round(+f.monto); if(!(m>0)){alert("Ingresa un monto válido.");return false;}
+    const m=montoOK(f.monto); if(!m) return "Ingresa un monto válido mayor a 0.";
     const pid=+f.paciente, pk=packActivo(pid);
-    DB.pagos.push({id:id(),paciente:pid,pack:pk&&packInfo(pk).saldo>0?pk.id:null,sesion:null,fecha:d(0),monto:m,medio:f.medio,doc:f.doc,separado:false});
+    DB.pagos.push({id:id(),paciente:pid,pack:pk&&packInfo(pk).saldo>0?pk.id:null,fecha:d(0),monto:m,medio:f.medio,doc:f.doc,separacion:null});
     toast("Pago registrado");
   });
  },
- separar(){DB.pagos.forEach(p=>p.separado=true);toast("Distribución marcada como separada");render();},
+ porcentajes(){
+  const cur=DB.config.distrib;
+  abrir(`<h2>⚙ Porcentajes de separación</h2>
+   <p class="mut">Deben sumar 100%. Aplican a las próximas separaciones; el historial no cambia.</p>
+   ${cur.map((x,j)=>`<div class="pct"><label for="pc${j}" style="margin:0">${esc(x.k)}</label><input id="pc${j}" name="p${j}" inputmode="decimal" value="${x.pct}"></div>`).join("")}
+   <div class="msg" id="suma" aria-live="polite"></div>`, f=>{
+    const v=cur.map((x,j)=>Number(String(f["p"+j]).replace(",",".")));
+    if(v.some(n=>!Number.isFinite(n)||n<0||n>100)) return "Cada porcentaje debe estar entre 0 y 100.";
+    const s=Math.round(v.reduce((a,n)=>a+n,0)*100)/100;
+    if(s!==100) return `Los porcentajes suman ${s}%. Deben sumar 100%.`;
+    DB.config.distrib=cur.map((x,j)=>({k:x.k,pct:Math.round(v[j]*100)/100}));
+    toast("Porcentajes actualizados");
+  });
+  const upd=()=>{const s=Math.round(cur.reduce((a,x,j)=>a+(Number(String($("#pc"+j).value).replace(",","."))||0),0)*100)/100;
+    const el=$("#suma"); el.textContent=`Suma actual: ${s}%`; el.className="msg "+(s===100?"ok":"err");};
+  cur.forEach((x,j)=>$("#pc"+j).addEventListener("input",upd)); upd();
+ },
+ separar(){
+  const pend=DB.pagos.filter(p=>!p.separacion), tot=pend.reduce((a,p)=>a+p.monto,0);
+  const rep=repartir(tot,DB.config.distrib);
+  abrir(`<h2>Registrar separación</h2>
+   <p class="mut">${pend.length} pago${pend.length===1?"":"s"} · total ${clp(tot)}</p>
+   <table>${rep.map(x=>`<tr><td>${esc(x.k)} ${x.pct}%</td><td class="r"><b>${clp(x.monto)}</b></td></tr>`).join("")}</table>
+   <label for="s1">Fecha de la transferencia</label><input id="s1" type="date" name="fecha" value="${d(0)}">
+   <label for="s2">Cuenta o destino</label><select id="s2" name="cuenta">${CUENTAS.map(c=>`<option>${c}</option>`).join("")}</select>
+   <label for="s3">Nota (opcional)</label><input id="s3" name="nota" placeholder="Ej.: semana 51">`, f=>{
+    if(!f.fecha) return "Ingresa la fecha.";
+    const sep={id:id(),fecha:f.fecha,total:tot,cuenta:f.cuenta,nota:f.nota.trim(),detalle:rep};
+    DB.separaciones.push(sep); pend.forEach(p=>p.separacion=sep.id);
+    toast("Separación registrada en el historial");
+  },"Confirmar separación");
+ },
+ gasto(){
+  abrir(`<h2>Registrar gasto</h2>
+   <label for="g1">Fecha</label><input id="g1" type="date" name="fecha" value="${d(0)}">
+   <label for="g2">Categoría</label><select id="g2" name="categoria">${CAT_GASTO.map(c=>`<option>${c}</option>`).join("")}</select>
+   <label for="g3">Descripción</label><input id="g3" name="descripcion" placeholder="Ej.: electrodos TENS">
+   <label for="g4">Monto (CLP)</label><input id="g4" name="monto" inputmode="numeric">
+   <label for="g5">N° de factura o boleta (opcional)</label><input id="g5" name="doc">
+   <p class="mut">Se descuenta del fondo de Reinversión.</p>`, f=>{
+    if(!f.fecha||!f.descripcion.trim()) return "Ingresa fecha y descripción.";
+    const m=montoOK(f.monto); if(!m) return "Ingresa un monto válido mayor a 0.";
+    DB.gastos.push({id:id(),fecha:f.fecha,categoria:f.categoria,descripcion:f.descripcion.trim(),monto:m,doc:f.doc.trim()});
+    const r=fondos().reinvDisponible;
+    toast(r<0?`Gasto registrado. Reinversión queda en ${clp(r)}`:"Gasto registrado");
+  });
+ },
+ borrarGasto(i){
+  const g=DB.gastos.find(x=>x.id===i);
+  if(g&&confirm(`¿Eliminar el gasto "${g.descripcion}" por ${clp(g.monto)}?`)){DB.gastos=DB.gastos.filter(x=>x.id!==i);toast("Gasto eliminado");render();}
+ },
  cerrarPack(i){
   const pk=DB.packs.find(k=>k.id===i);
   if(confirm(`¿Cerrar el pack de ${pac(pk.paciente).nombre} por ${REGLAS.diasSinUsoCierre} días sin uso? Esta decisión es de la terapeuta.`)){
@@ -386,6 +600,11 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-a]"); if(b && ACC[b.dataset.a]) ACC[b.dataset.a](b.dataset.id?+b.dataset.id:undefined);
 });
 render();
+
+// ===================== PWA =====================
+if("serviceWorker" in navigator && location.protocol==="https:"){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
 </script>
 </body>
 </html>
