@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TerapiVet">
+<meta name="theme-color" content="#0f766e">
+<title>TerapiVet · Prototipo v1</title>
+<style>
+:root{--pri:#0f766e;--pri2:#14b8a6;--bg:#f4f7f6;--card:#fff;--txt:#1f2937;--mut:#6b7280;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--bd:#e5e7eb}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:80px}
+header{background:var(--pri);color:#fff;padding:14px 16px calc(14px);padding-top:calc(14px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:20px}
+header small{opacity:.85}
+.demo{background:#fef3c7;color:#92400e;font-size:12px;padding:6px 16px;text-align:center}
+main{padding:14px;max-width:900px;margin:auto}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h3{margin:0 0 6px;font-size:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mut{color:var(--mut);font-size:13px}
+.tag{display:inline-block;font-size:11px;padding:3px 8px;border-radius:20px;font-weight:600}
+.t-ok{background:#dcfce7;color:#166534}.t-warn{background:#fef3c7;color:#92400e}.t-bad{background:#fee2e2;color:#991b1b}.t-info{background:#e0f2fe;color:#075985}.t-gray{background:#f3f4f6;color:#374151}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+@media(min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--card);border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.kpi b{font-size:22px;display:block;color:var(--pri)}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;background:var(--pri);color:#fff;font-weight:600}
+button.sec{background:#e6f4f2;color:var(--pri)}
+button.sm{padding:6px 10px;font-size:13px}
+button.bad{background:#fee2e2;color:#991b1b}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:8px 2px;font-size:11px;font-weight:500}
+nav button span{display:block;font-size:20px}
+nav button.on{color:var(--pri);font-weight:700}
+.alert{border-left:4px solid var(--warn)}
+.alert.bad{border-left-color:var(--bad)}
+.bar{height:8px;background:#e5e7eb;border-radius:8px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--pri2)}
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.dlg{padding:16px}
+.dlg h2{margin:0 0 12px;font-size:18px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:var(--txt)}
+textarea{min-height:70px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--bd);text-align:left}
+td.r,th.r{text-align:right}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+.ev{border-left:3px solid var(--pri2);padding:6px 10px;margin:8px 0;background:#f8fafc;border-radius:6px;font-size:14px}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1414;--card:#132222;--txt:#e5e7eb;--mut:#9ca3af;--bd:#244040}
+nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#0b1414}button.sec{background:#1d3a37;color:#5eead4}}
+</style>
+</head>
+<body>
+<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal</small></header>
+<div class="demo">PROTOTIPO con datos ficticios. Los cambios se pierden al recargar.</div>
+<main id="app"></main>
+
+<nav id="nav">
+ <button data-v="hoy" class="on"><span>🏠</span>Hoy</button>
+ <button data-v="pacientes"><span>🐶</span>Pacientes</button>
+ <button data-v="agenda"><span>📅</span>Agenda</button>
+ <button data-v="pagos"><span>💰</span>Pagos</button>
+ <button data-v="finanzas"><span>📊</span>Finanzas</button>
+</nav>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== CONFIGURACIÓN (según PDF de presupuesto) =====================
+const LUGARES = {
+  consulta:  {nombre:"En consulta", precio:39000},
+  hannover:  {nombre:"Clínica Hannover", precio:41000},
+  domicilio: {nombre:"Domicilio radio urbano La Serena", precio:41000},
+  coquimbo:  {nombre:"Atención en Coquimbo", precio:42000}
+};
+const PACKS = [ // Solo domicilio radio urbano La Serena
+  {ses:4,  precio:155800},
+  {ses:8,  precio:295200},
+  {ses:12, precio:418200}
+];
+const REGLAS = {maxDiasEntreSesiones:14, diasSinUsoCierre:60, avisoCierreDias:45};
+const DISTRIB = [ // Porcentajes de ejemplo, pendientes de validar con el contador
+  {k:"Impuesto",pct:15},{k:"Ahorro",pct:10},{k:"Reinversión",pct:20},{k:"Ganancia",pct:55}
+];
+const ESTADOS = {
+  agendada:{t:"Agendada",c:"t-info"}, confirmada:{t:"Confirmada",c:"t-ok"},
+  realizada:{t:"Realizada",c:"t-ok"}, reprogramada:{t:"Reprogramada",c:"t-gray"},
+  tardia:{t:"Cancelación tardía",c:"t-warn"}, noasistio:{t:"No asistió",c:"t-bad"}
+};
+
+// ===================== UTILIDADES =====================
+const HOY = new Date(); HOY.setHours(0,0,0,0);
+const d = n => {const x=new Date(HOY); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10);};
+const clp = n => "$" + Math.round(n).toLocaleString("es-CL");
+const fmt = s => new Date(s+"T12:00").toLocaleDateString("es-CL",{weekday:"short",day:"2-digit",month:"short"});
+const dias = s => Math.round((HOY - new Date(s+"T00:00"))/86400000);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let seq = 100; const id = () => ++seq;
+const $ = s => document.querySelector(s);
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2200);}
+
+// ===================== DATOS FICTICIOS =====================
+const DB = {
+ tutores:[
+  {id:1,nombre:"María González",fono:"+56 9 1111 1111",direccion:"Av. del Mar 1234, La Serena"},
+  {id:2,nombre:"Pedro Rojas",fono:"+56 9 2222 2222",direccion:"Los Pinos 55, Coquimbo"},
+  {id:3,nombre:"Carla Muñoz",fono:"+56 9 3333 3333",direccion:"Balmaceda 890, La Serena"}
+ ],
+ pacientes:[
+  {id:1,tutor:1,nombre:"Toby",especie:"Perro",raza:"Golden Retriever",edad:"10 años",peso:"32 kg",vet:"Clínica Hannover",
+   diagnostico:"Displasia de cadera bilateral, artrosis",plan:"Masoterapia, TENS y ejercicios activos 2 veces por semana"},
+  {id:2,tutor:2,nombre:"Max",especie:"Perro",raza:"Quiltro",edad:"6 años",peso:"18 kg",vet:"Dr. externo",
+   diagnostico:"Post quirúrgico rodilla derecha (LCCr)",plan:"Magnetoterapia y ejercicios pasivos, progresar a activos"},
+  {id:3,tutor:3,nombre:"Luna",especie:"Gato",raza:"Doméstico",edad:"12 años",peso:"4 kg",vet:"Clínica Hannover",
+   diagnostico:"Debilidad de tren posterior",plan:"Evaluar respuesta a electroestimulación"}
+ ],
+ packs:[
+  {id:1,paciente:1,sesiones:8,precio:295200,inicio:d(-20),estado:"Activo"},
+  {id:2,paciente:2,sesiones:4,precio:155800,inicio:d(-40),estado:"Activo"}
+ ],
+ sesiones:[
+  {id:1,paciente:1,pack:1,fecha:d(-20),hora:"10:00",lugar:"domicilio",estado:"realizada",evolucion:"Evaluación inicial. Dolor 6/10. Se entregan ejercicios para el hogar.",precio:0},
+  {id:2,paciente:1,pack:1,fecha:d(-13),hora:"10:00",lugar:"domicilio",estado:"realizada",evolucion:"Mejor apoyo de extremidad izquierda. Dolor 5/10.",precio:0},
+  {id:3,paciente:1,pack:1,fecha:d(-6),hora:"10:00",lugar:"domicilio",estado:"tardia",evolucion:"",precio:0},
+  {id:4,paciente:1,pack:1,fecha:d(-4),hora:"10:00",lugar:"domicilio",estado:"realizada",evolucion:"Camina con más soltura. Dolor 4/10.",precio:0},
+  {id:5,paciente:1,pack:1,fecha:d(0),hora:"10:00",lugar:"domicilio",estado:"confirmada",evolucion:"",precio:0},
+  {id:6,paciente:2,pack:2,fecha:d(-40),hora:"16:00",lugar:"domicilio",estado:"realizada",evolucion:"Evaluación post quirúrgica.",precio:0},
+  {id:7,paciente:2,pack:2,fecha:d(-17),hora:"16:00",lugar:"domicilio",estado:"realizada",evolucion:"Rango de movimiento mejorando.",precio:0},
+  {id:8,paciente:3,pack:null,fecha:d(-2),hora:"12:00",lugar:"hannover",estado:"realizada",evolucion:"Buena tolerancia a electroestimulación.",precio:41000},
+  {id:9,paciente:3,pack:null,fecha:d(0),hora:"15:30",lugar:"hannover",estado:"agendada",evolucion:"",precio:41000},
+  {id:10,paciente:2,pack:2,fecha:d(2),hora:"16:00",lugar:"domicilio",estado:"agendada",evolucion:"",precio:0}
+ ],
+ pagos:[
+  {id:1,paciente:1,pack:1,sesion:null,fecha:d(-20),monto:295200,medio:"Transferencia",doc:"Boleta 1021",separado:true},
+  {id:2,paciente:2,pack:2,sesion:null,fecha:d(-40),monto:155800,medio:"Transferencia",doc:"Boleta 1015",separado:true}
+ ]
+};
+
+// ===================== CÁLCULOS DE NEGOCIO =====================
+const tutorDe = p => DB.tutores.find(t=>t.id===p.tutor)||{};
+const pac = i => DB.pacientes.find(p=>p.id===i);
+function packInfo(pk){
+  const ses = DB.sesiones.filter(s=>s.pack===pk.id);
+  const usadas = ses.filter(s=>s.estado==="realizada").length; // Solo realizadas descuentan
+  const pagado = DB.pagos.filter(p=>p.pack===pk.id).reduce((a,p)=>a+p.monto,0);
+  const realizadas = ses.filter(s=>s.estado==="realizada").map(s=>s.fecha).sort();
+  const ultimo = realizadas.length ? realizadas[realizadas.length-1] : pk.inicio;
+  return {usadas, pendientes:pk.sesiones-usadas, pagado, saldo:pk.precio-pagado, ultimo, sinUso:dias(ultimo)};
+}
+function packActivo(pid){return DB.packs.find(k=>k.paciente===pid && k.estado==="Activo");}
+function saldoSueltas(pid){
+  const deuda = DB.sesiones.filter(s=>s.paciente===pid && !s.pack && s.estado==="realizada").reduce((a,s)=>a+s.precio,0);
+  const pag = DB.pagos.filter(p=>p.paciente===pid && !p.pack).reduce((a,p)=>a+p.monto,0);
+  return deuda-pag;
+}
+function alertas(){
+  const out=[];
+  DB.packs.filter(k=>k.estado==="Activo").forEach(k=>{
+    const i=packInfo(k), p=pac(k.paciente);
+    const futura = DB.sesiones.some(s=>s.pack===k.id && s.fecha>=d(0) && ["agendada","confirmada"].includes(s.estado));
+    if(i.sinUso>=REGLAS.avisoCierreDias) out.push({c:"bad",t:`${p.nombre}: pack sin uso hace ${i.sinUso} días. Según condiciones, se da por realizado a los ${REGLAS.diasSinUsoCierre} días.`,pack:k.id});
+    else if(i.sinUso>REGLAS.maxDiasEntreSesiones && !futura) out.push({c:"",t:`${p.nombre}: ${i.sinUso} días sin sesión (máximo recomendado ${REGLAS.maxDiasEntreSesiones}) y sin próxima hora agendada.`});
+    else if(i.sinUso>REGLAS.maxDiasEntreSesiones) out.push({c:"",t:`${p.nombre}: ${i.sinUso} días desde la última sesión realizada (máximo ${REGLAS.maxDiasEntreSesiones}).`});
+    if(i.saldo>0) out.push({c:"",t:`${p.nombre}: pack con saldo pendiente de ${clp(i.saldo)}.`});
+  });
+  DB.pacientes.forEach(p=>{const s=saldoSueltas(p.id); if(s>0) out.push({c:"",t:`${p.nombre}: sesiones sueltas por cobrar ${clp(s)}.`});});
+  return out;
+}
+
+// ===================== VISTAS =====================
+let vista="hoy";
+function sesionCard(s, conPaciente=true){
+  const p=pac(s.paciente), e=ESTADOS[s.estado];
+  const pk = s.pack ? DB.packs.find(k=>k.id===s.pack) : null;
+  const abierta = ["agendada","confirmada"].includes(s.estado);
+  return `<div class="card"><div class="row"><div>
+   <h3>${s.hora} · ${esc(p.nombre)} <span class="mut">(${esc(p.especie)})</span></h3>
+   <div class="mut">${fmt(s.fecha)} · ${LUGARES[s.lugar].nombre}</div>
+   <div class="mut">${pk?`Pack ${pk.sesiones} sesiones · quedan ${packInfo(pk).pendientes}`:`Sesión suelta · ${clp(s.precio)}`}</div>
+   </div><span class="tag ${e.c}">${e.t}</span></div>
+   ${s.evolucion?`<div class="ev">${esc(s.evolucion)}</div>`:""}
+   ${abierta?`<div class="actions">
+     ${s.estado==="agendada"?`<button class="sm sec" data-a="confirmar" data-id="${s.id}">✔ Confirmar</button>`:""}
+     <button class="sm" data-a="realizar" data-id="${s.id}">Realizada + evolución</button>
+     <button class="sm sec" data-a="cancelar" data-id="${s.id}">Cancelación / inasistencia</button>
+     <button class="sm sec" data-a="whatsapp" data-id="${s.id}">💬 Mensaje</button>
+   </div>`:""}
+   ${conPaciente?`<div class="actions"><button class="sm sec" data-a="ficha" data-id="${p.id}">Ver ficha</button></div>`:""}
+  </div>`;
+}
+function vHoy(){
+  const hoy = DB.sesiones.filter(s=>s.fecha===d(0)).sort((a,b)=>a.hora.localeCompare(b.hora));
+  const sem = DB.sesiones.filter(s=>s.fecha>=d(0)&&s.fecha<=d(6)&&["agendada","confirmada"].includes(s.estado)).length;
+  const al = alertas();
+  return `<div class="kpis">
+   <div class="kpi"><b>${hoy.length}</b><span class="mut">Sesiones hoy</span></div>
+   <div class="kpi"><b>${sem}</b><span class="mut">Próximos 7 días</span></div>
+   <div class="kpi"><b>${DB.packs.filter(k=>k.estado==="Activo").length}</b><span class="mut">Packs activos</span></div>
+   <div class="kpi"><b>${al.length}</b><span class="mut">Alertas</span></div></div>
+   <div class="actions" style="margin-bottom:12px"><button data-a="nuevoPaciente">+ Paciente</button><button data-a="agendar">+ Agendar sesión</button></div>
+   <h2 style="font-size:17px">Hoy, ${fmt(d(0))}</h2>
+   ${hoy.length?hoy.map(s=>sesionCard(s)).join(""):`<div class="card mut">Sin sesiones hoy.</div>`}
+   <h2 style="font-size:17px">Alertas</h2>
+   ${al.length?al.map(a=>`<div class="card alert ${a.c}">${esc(a.t)}${a.pack?`<div class="actions"><button class="sm bad" data-a="cerrarPack" data-id="${a.pack}">Cerrar pack por inactividad</button></div>`:""}</div>`).join(""):`<div class="card mut">Sin alertas.</div>`}`;
+}
+function vPacientes(){
+  return `<div class="actions" style="margin-bottom:12px"><button data-a="nuevoPaciente">+ Nuevo paciente</button></div>
+  ${DB.pacientes.map(p=>{const t=tutorDe(p), pk=packActivo(p.id); const i=pk?packInfo(pk):null;
+   return `<div class="card"><div class="row"><div><h3>${esc(p.nombre)} <span class="mut">${esc(p.especie)} · ${esc(p.raza)}</span></h3>
+   <div class="mut">Tutor: ${esc(t.nombre)} · ${esc(t.fono)}</div></div>
+   ${pk?`<span class="tag t-info">Pack ${i.usadas}/${pk.sesiones}</span>`:`<span class="tag t-gray">Sin pack</span>`}</div>
+   ${pk?`<div class="bar"><i style="width:${i.usadas/pk.sesiones*100}%"></i></div>`:""}
+   <div class="mut">${esc(p.diagnostico)}</div>
+   <div class="actions"><button class="sm" data-a="ficha" data-id="${p.id}">Ficha clínica</button>
+   ${!pk?`<button class="sm sec" data-a="venderPack" data-id="${p.id}">Vender pack</button>`:""}</div></div>`;}).join("")}`;
+}
+function vAgenda(){
+  let html=`<div class="actions" style="margin-bottom:12px"><button data-a="agendar">+ Agendar sesión</button></div>`;
+  for(let i=-7;i<=14;i++){
+    const f=d(i), ses=DB.sesiones.filter(s=>s.fecha===f).sort((a,b)=>a.hora.localeCompare(b.hora));
+    if(!ses.length) continue;
+    html+=`<h2 style="font-size:15px;margin:14px 0 6px">${i===0?"Hoy · ":""}${fmt(f)}</h2>`+ses.map(s=>sesionCard(s,false)).join("");
+  }
+  return html;
+}
+function vPagos(){
+  const deudas=[];
+  DB.packs.forEach(k=>{const i=packInfo(k); if(i.saldo>0) deudas.push({p:pac(k.paciente),txt:`Pack ${k.sesiones} sesiones`,m:i.saldo});});
+  DB.pacientes.forEach(p=>{const s=saldoSueltas(p.id); if(s>0) deudas.push({p,txt:"Sesiones sueltas",m:s});});
+  return `<div class="actions" style="margin-bottom:12px"><button data-a="pago">+ Registrar pago</button></div>
+  <div class="card"><h3>Saldos por cobrar</h3>${deudas.length?`<table>${deudas.map(x=>`<tr><td>${esc(x.p.nombre)}<div class="mut">${x.txt}</div></td><td class="r"><b>${clp(x.m)}</b></td></tr>`).join("")}</table>`:`<div class="mut">Sin saldos pendientes.</div>`}</div>
+  <div class="card"><h3>Pagos recibidos</h3><table><tr><th>Fecha</th><th>Paciente</th><th>Doc.</th><th class="r">Monto</th></tr>
+  ${[...DB.pagos].sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(p=>`<tr><td>${fmt(p.fecha)}</td><td>${esc(pac(p.paciente).nombre)}<div class="mut">${esc(p.medio)}</div></td><td>${esc(p.doc||"—")}</td><td class="r">${clp(p.monto)}</td></tr>`).join("")}</table></div>`;
+}
+function vFinanzas(){
+  const ini=d(-((HOY.getDay()+6)%7)); // lunes de esta semana
+  const semana=DB.pagos.filter(p=>p.fecha>=ini).reduce((a,p)=>a+p.monto,0);
+  const mes=DB.pagos.filter(p=>p.fecha.slice(0,7)===d(0).slice(0,7)).reduce((a,p)=>a+p.monto,0);
+  const pend=DB.pagos.filter(p=>!p.separado);
+  const totPend=pend.reduce((a,p)=>a+p.monto,0);
+  return `<div class="kpis"><div class="kpi"><b>${clp(semana)}</b><span class="mut">Recibido esta semana</span></div>
+   <div class="kpi"><b>${clp(mes)}</b><span class="mut">Recibido este mes</span></div>
+   <div class="kpi"><b>${clp(totPend)}</b><span class="mut">Por separar</span></div>
+   <div class="kpi"><b>${DB.sesiones.filter(s=>s.estado==="realizada").length}</b><span class="mut">Sesiones realizadas</span></div></div>
+  <div class="card"><h3>Distribución de pagos aún no separados</h3>
+   <p class="mut">Se calcula solo sobre pagos recibidos. Porcentajes de ejemplo, pendientes de validar con el contador de la LTDA.</p>
+   <table>${DISTRIB.map(x=>`<tr><td>${x.k}</td><td class="r">${x.pct}%</td><td class="r"><b>${clp(totPend*x.pct/100)}</b></td></tr>`).join("")}
+   <tr><td><b>Total</b></td><td class="r">100%</td><td class="r"><b>${clp(totPend)}</b></td></tr></table>
+   ${pend.length?`<div class="actions"><button data-a="separar">Marcar como separado</button></div>`:""}</div>
+  <div class="card"><h3>Tarifas vigentes</h3><table>
+   ${Object.values(LUGARES).map(l=>`<tr><td>Sesión · ${l.nombre}</td><td class="r">${clp(l.precio)}</td></tr>`).join("")}
+   ${PACKS.map(p=>`<tr><td>Pack ${p.ses} sesiones a domicilio La Serena</td><td class="r">${clp(p.precio)}</td></tr>`).join("")}</table></div>`;
+}
+function render(){
+  $("#app").innerHTML = ({hoy:vHoy,pacientes:vPacientes,agenda:vAgenda,pagos:vPagos,finanzas:vFinanzas})[vista]();
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===vista));
+}
+
+// ===================== DIÁLOGOS =====================
+const dlg=$("#dlg");
+function abrir(html,onOk){
+  $("#dlgBody").innerHTML = `<form id="f">${html}<div class="actions" style="justify-content:flex-end;margin-top:16px">
+   <button type="button" class="sec" id="cerrar">Cancelar</button>${onOk?`<button type="submit">Guardar</button>`:""}</div></form>`;
+  $("#cerrar").onclick=()=>dlg.close();
+  $("#f").onsubmit=e=>{e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target)); if(onOk(fd)!==false){dlg.close();render();}};
+  dlg.showModal();
+}
+const optPac = () => DB.pacientes.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(tutorDe(p).nombre)})</option>`).join("");
+const optLug = () => Object.entries(LUGARES).map(([k,l])=>`<option value="${k}">${l.nombre} · ${clp(l.precio)}</option>`).join("");
+
+const ACC = {
+ nuevoPaciente(){
+  abrir(`<h2>Nuevo paciente</h2>
+   <label>Nombre del paciente</label><input name="nombre" required>
+   <label>Especie</label><select name="especie"><option>Perro</option><option>Gato</option><option>Otro</option></select>
+   <label>Raza</label><input name="raza"><label>Edad</label><input name="edad"><label>Peso</label><input name="peso">
+   <label>Veterinario tratante</label><input name="vet">
+   <label>Tutor</label><input name="tutor" required><label>Teléfono</label><input name="fono" type="tel">
+   <label>Dirección</label><input name="direccion">
+   <label>Diagnóstico (evaluación inicial)</label><textarea name="diagnostico"></textarea>
+   <label>Plan de tratamiento</label><textarea name="plan"></textarea>`, f=>{
+    const t={id:id(),nombre:f.tutor.trim(),fono:f.fono,direccion:f.direccion}; DB.tutores.push(t);
+    DB.pacientes.push({id:id(),tutor:t.id,nombre:f.nombre.trim(),especie:f.especie,raza:f.raza,edad:f.edad,peso:f.peso,vet:f.vet,diagnostico:f.diagnostico,plan:f.plan});
+    toast("Paciente registrado");
+  });
+ },
+ agendar(){
+  abrir(`<h2>Agendar sesión</h2><label>Paciente</label><select name="paciente">${optPac()}</select>
+   <label>Fecha</label><input type="date" name="fecha" value="${d(1)}" required>
+   <label>Hora</label><input type="time" name="hora" value="10:00" required>
+   <label>Lugar</label><select name="lugar">${optLug()}</select>
+   <p class="mut">Si el paciente tiene un pack activo, la sesión se asocia a él automáticamente.</p>`, f=>{
+    const pid=+f.paciente, pk=packActivo(pid);
+    if(pk){const futuras=DB.sesiones.filter(s=>s.pack===pk.id&&["agendada","confirmada"].includes(s.estado)).length;
+      if(packInfo(pk).pendientes-futuras<=0){alert("El pack ya tiene todas sus sesiones restantes agendadas.");return false;}}
+    DB.sesiones.push({id:id(),paciente:pid,pack:pk?pk.id:null,fecha:f.fecha,hora:f.hora,lugar:f.lugar,estado:"agendada",evolucion:"",precio:pk?0:LUGARES[f.lugar].precio});
+    toast(pk?"Sesión agendada (pack)":"Sesión suelta agendada");
+  });
+ },
+ confirmar(i){DB.sesiones.find(s=>s.id===i).estado="confirmada";toast("Sesión confirmada");render();},
+ realizar(i){
+  const s=DB.sesiones.find(x=>x.id===i);
+  abrir(`<h2>Sesión realizada · ${esc(pac(s.paciente).nombre)}</h2>
+   <label>Técnicas aplicadas</label><input name="tec" placeholder="Masoterapia, TENS, magnetoterapia...">
+   <label>Dolor (0 a 10)</label><input type="number" name="dolor" min="0" max="10">
+   <label>Evolución y observaciones</label><textarea name="evo" required></textarea>
+   <p class="mut">${s.pack?"Esta sesión descontará 1 del pack.":"Sesión suelta: quedará como saldo por cobrar si no está pagada."}</p>`, f=>{
+    const dol=f.dolor===""?"":` Dolor ${Math.min(10,Math.max(0,+f.dolor))}/10.`;
+    s.estado="realizada"; s.evolucion=(f.tec?f.tec.trim()+". ":"")+f.evo.trim()+dol;
+    if(s.pack){const pk=DB.packs.find(k=>k.id===s.pack); if(packInfo(pk).pendientes<=0){pk.estado="Finalizado";toast("Pack finalizado ✅");return;}}
+    toast("Sesión registrada");
+  });
+ },
+ cancelar(i){
+  const s=DB.sesiones.find(x=>x.id===i);
+  abrir(`<h2>Cancelación o inasistencia</h2><label>Tipo</label><select name="t">
+   <option value="reprogramada">Cancelación con aviso (reprogramar)</option>
+   <option value="tardia">Cancelación tardía</option><option value="noasistio">No se presentó</option></select>
+   <label>Nueva fecha (opcional)</label><input type="date" name="nf"><label>Nueva hora</label><input type="time" name="nh" value="${s.hora}">
+   <p class="mut">No descuenta sesión del pack. La penalidad, si corresponde, se cobra fuera de la app.</p>`, f=>{
+    s.estado=f.t;
+    if(f.nf) DB.sesiones.push({...s,id:id(),fecha:f.nf,hora:f.nh||s.hora,estado:"agendada",evolucion:""});
+    toast(f.nf?"Registrada y reagendada":"Registrada, sin descontar del pack");
+  });
+ },
+ whatsapp(i){
+  const s=DB.sesiones.find(x=>x.id===i), p=pac(s.paciente), t=tutorDe(p);
+  const msg=`Hola ${t.nombre.split(" ")[0]}, te escribo para confirmar la sesión de fisioterapia de ${p.nombre} el ${fmt(s.fecha)} a las ${s.hora} (${LUGARES[s.lugar].nombre}). ¿Me confirmas, por favor? 🐾`;
+  abrir(`<h2>Mensaje para ${esc(t.nombre)}</h2><textarea style="min-height:120px">${esc(msg)}</textarea>
+   <p class="mut">En la versión real, un botón abrirá WhatsApp con este mensaje listo para revisar y enviar.</p>`);
+ },
+ ficha(i){
+  const p=pac(i), t=tutorDe(p), pks=DB.packs.filter(k=>k.paciente===i);
+  const ses=DB.sesiones.filter(s=>s.paciente===i&&s.estado!=="agendada"&&s.estado!=="confirmada").sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  abrir(`<h2>🐾 ${esc(p.nombre)}</h2>
+   <div class="mut">${esc(p.especie)} · ${esc(p.raza)} · ${esc(p.edad)} · ${esc(p.peso)}</div>
+   <div class="mut">Veterinario tratante: ${esc(p.vet||"—")}</div>
+   <div class="mut">Tutor: ${esc(t.nombre)} · ${esc(t.fono)} · ${esc(t.direccion)}</div>
+   <label>Diagnóstico</label><div class="ev">${esc(p.diagnostico||"—")}</div>
+   <label>Plan de tratamiento</label><div class="ev">${esc(p.plan||"—")}</div>
+   <label>Packs</label>${pks.length?pks.map(k=>{const x=packInfo(k);return `<div class="ev">Pack ${k.sesiones} · ${k.estado} · ${x.usadas} realizadas, ${x.pendientes} pendientes · saldo ${clp(Math.max(0,x.saldo))}</div>`;}).join(""):`<div class="mut">Sin packs</div>`}
+   <label>Evolución</label>${ses.length?ses.map(s=>`<div class="ev"><b>${fmt(s.fecha)}</b> <span class="tag ${ESTADOS[s.estado].c}">${ESTADOS[s.estado].t}</span><br>${esc(s.evolucion||"")}</div>`).join(""):`<div class="mut">Sin registros</div>`}`);
+ },
+ venderPack(i){
+  abrir(`<h2>Vender pack · ${esc(pac(i).nombre)}</h2><p class="mut">Packs a domicilio, radio urbano La Serena. Se pagan al contratar.</p>
+   <label>Pack</label><select name="k">${PACKS.map((p,j)=>`<option value="${j}">${p.ses} sesiones · ${clp(p.precio)}</option>`).join("")}</select>
+   <label>Medio de pago</label><select name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select>
+   <label>N° de boleta</label><input name="doc">`, f=>{
+    const pl=PACKS[+f.k]; const pk={id:id(),paciente:i,sesiones:pl.ses,precio:pl.precio,inicio:d(0),estado:"Activo"};
+    DB.packs.push(pk);
+    DB.pagos.push({id:id(),paciente:i,pack:pk.id,sesion:null,fecha:d(0),monto:pl.precio,medio:f.medio,doc:f.doc,separado:false});
+    toast("Pack vendido y pagado");
+  });
+ },
+ pago(){
+  abrir(`<h2>Registrar pago</h2><label>Paciente</label><select name="paciente">${optPac()}</select>
+   <label>Monto (CLP)</label><input type="number" name="monto" min="1" step="1" required>
+   <label>Medio</label><select name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select>
+   <label>N° de boleta</label><input name="doc">
+   <p class="mut">Se aplica al saldo del pack activo si existe; si no, a sesiones sueltas.</p>`, f=>{
+    const m=Math.round(+f.monto); if(!(m>0)){alert("Ingresa un monto válido.");return false;}
+    const pid=+f.paciente, pk=packActivo(pid);
+    DB.pagos.push({id:id(),paciente:pid,pack:pk&&packInfo(pk).saldo>0?pk.id:null,sesion:null,fecha:d(0),monto:m,medio:f.medio,doc:f.doc,separado:false});
+    toast("Pago registrado");
+  });
+ },
+ separar(){DB.pagos.forEach(p=>p.separado=true);toast("Distribución marcada como separada");render();},
+ cerrarPack(i){
+  const pk=DB.packs.find(k=>k.id===i);
+  if(confirm(`¿Cerrar el pack de ${pac(pk.paciente).nombre} por ${REGLAS.diasSinUsoCierre} días sin uso? Esta decisión es de la terapeuta.`)){
+    pk.estado="Cerrado por inactividad";
+    DB.sesiones.filter(s=>s.pack===i&&["agendada","confirmada"].includes(s.estado)).forEach(s=>s.estado="reprogramada");
+    toast("Pack cerrado");render();}
+ }
+};
+
+document.addEventListener("click",e=>{
+  const n=e.target.closest("#nav button"); if(n){vista=n.dataset.v;render();window.scrollTo(0,0);return;}
+  const b=e.target.closest("[data-a]"); if(b && ACC[b.dataset.a]) ACC[b.dataset.a](b.dataset.id?+b.dataset.id:undefined);
+});
+render();
+</script>
+</body>
+</html>
