@@ -11,10 +11,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>TerapiVet · Prototipo v2.1</title>
+<title>TerapiVet · v3.0</title>
 <style>
 :root{--pri:#0f766e;--pri2:#14b8a6;--bg:#f4f7f6;--card:#fff;--txt:#1f2937;--mut:#6b7280;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--bd:#e5e7eb}
-*{box-sizing:border-box}
+*{box-sizing:border-box} [hidden]{display:none!important}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 header{background:var(--pri);color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
 header h1{margin:0;font-size:20px}
@@ -72,11 +72,11 @@ nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#
 </style>
 </head>
 <body>
-<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v2.1</small></header>
-<div class="demo">PROTOTIPO con datos ficticios. Los cambios se pierden al recargar.</div>
-<main id="app"></main>
+<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v3.0</small></header>
 
-<nav id="nav">
+<section id="loginPanel" class="card" style="max-width:520px;margin:20px auto"><h3>Acceso TerapiVet</h3><form id="loginForm"><label>Correo</label><input type="email" id="loginEmail" required autocomplete="username"><label>Contraseña</label><input type="password" id="loginPass" required autocomplete="current-password"><button>Iniciar sesión</button></form><p id="loginError" class="msg err" aria-live="polite"></p></section><div id="sessionBar" class="demo" hidden><span id="sessionName"></span> · <button id="logoutBtn" type="button" class="sm sec">Cerrar sesión</button></div><div id="cloudStatus" class="demo" aria-live="polite">Esperando inicio de sesión</div><main id="app" hidden></main>
+
+<nav id="nav" hidden>
  <button type="button" data-v="hoy" class="on"><span>🏠</span>Hoy</button>
  <button type="button" data-v="pacientes"><span>🐶</span>Pacientes</button>
  <button type="button" data-v="agenda"><span>📅</span>Agenda</button>
@@ -87,7 +87,72 @@ nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <div class="toast" id="toast" aria-live="polite"></div>
 
-<script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {getFirestore,collection,doc,getDocs,onSnapshot,writeBatch,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+const firebaseConfig={apiKey:'AIzaSyBtOESWBFJ3otFonS9shnR3Fmqg6r2P3KY',authDomain:'terapivet-app.firebaseapp.com',projectId:'terapivet-app',storageBucket:'terapivet-app.firebasestorage.app',messagingSenderId:'951181986119',appId:'1:951181986119:web:1ffc71c14d7ef6becb6462'};
+const firebaseApp=initializeApp(firebaseConfig), auth=getAuth(firebaseApp), firestore=getFirestore(firebaseApp);
+const COLECCIONES=['tutores','pacientes','packs','sesiones','pagos','separaciones','gastos'];
+const DEFAULT_CONFIG=[{k:'Impuesto',pct:15},{k:'Ahorro',pct:10},{k:'Reinversión',pct:20},{k:'Ganancia',pct:55}];
+const nombreColeccion=k=>'tv3_'+k;
+let listeners=[];
+function limpiarListeners(){listeners.forEach(fn=>fn());listeners=[];}
+async function cargar(){
+ const resultados=await Promise.all([...COLECCIONES.map(k=>getDocs(collection(firestore,nombreColeccion(k)))),getDocs(collection(firestore,'tv3_config'))]);
+ COLECCIONES.forEach((k,i)=>DB[k]=resultados[i].docs.map(x=>x.data()));
+ const cfg=resultados[resultados.length-1].docs.find(x=>x.id==='principal');
+ DB.config={distrib:cfg?.data().distrib||DEFAULT_CONFIG};
+ if(currentRole==='terapeuta'){
+  const clin=await getDocs(collection(firestore,'tv3_clinica'));
+  const mapa=new Map(clin.docs.map(x=>[x.id,x.data()]));
+  DB.pacientes.forEach(p=>{const c=mapa.get(String(p.id))||{};p.diagnostico=c.diagnostico||'';p.plan=c.plan||'';});
+  DB.sesiones.forEach(s=>{s.evolucion=mapa.get('s'+s.id)?.evolucion||s.evolucion||'';});
+ }
+ seq=Math.max(100,...COLECCIONES.flatMap(k=>DB[k].map(x=>Number(x.id)||0)));
+ ready=true; lastSaved=serializar(); render();
+ document.querySelector('#cloudStatus').textContent='✓ Datos cargados desde Firebase. Recarga para ver cambios de otro dispositivo';
+}
+function sanitizar(k,obj){const x={...obj};if(k==='pacientes'){delete x.diagnostico;delete x.plan;}if(k==='sesiones') delete x.evolucion;return x;}
+window.firebaseGuardar=async (antes,despues)=>{
+ const batch=writeBatch(firestore);
+ let cambios=0;
+ for(const k of COLECCIONES){
+  const prev=new Map(antes[k].map(x=>[String(x.id),x]));
+  for(const item of despues[k]){
+   const old=prev.get(String(item.id));
+   if(JSON.stringify(old)!==JSON.stringify(item)){
+    batch.set(doc(firestore,nombreColeccion(k),String(item.id)),sanitizar(k,item)); cambios++;
+    if(currentRole==='terapeuta'&&k==='pacientes') batch.set(doc(firestore,'tv3_clinica',String(item.id)),{diagnostico:item.diagnostico||'',plan:item.plan||''});
+    if(currentRole==='terapeuta'&&k==='sesiones'&&item.evolucion) batch.set(doc(firestore,'tv3_clinica','s'+item.id),{evolucion:item.evolucion});
+   }
+   prev.delete(String(item.id));
+  }
+  // Eliminación de gastos solamente (con regla explícita)
+  if(k==='gastos') for(const id of prev.keys()){batch.delete(doc(firestore,nombreColeccion(k),id));cambios++;}
+ }
+ if(JSON.stringify(antes.config)!==JSON.stringify(despues.config)){
+  batch.set(doc(firestore,'tv3_config','principal'),despues.config);cambios++;
+ }
+ if(cambios) await batch.commit();
+};
+const $auth=id=>document.getElementById(id);
+$auth('loginForm').addEventListener('submit',async e=>{e.preventDefault();$auth('loginError').textContent='';try{await signInWithEmailAndPassword(auth,$auth('loginEmail').value,$auth('loginPass').value);$auth('loginPass').value='';}catch(err){$auth('loginError').textContent='No se pudo ingresar: '+err.code;}});
+$auth('logoutBtn').addEventListener('click',()=>signOut(auth));
+onAuthStateChanged(auth,async user=>{
+ ready=false; limpiarListeners();
+ $auth('loginPanel').hidden=!!user; $auth('app').hidden=!user; $auth('nav').hidden=!user;$auth('sessionBar').hidden=!user;
+ if(!user){COLECCIONES.forEach(k=>DB[k]=[]);DB.config={distrib:DEFAULT_CONFIG};currentRole='';$auth('cloudStatus').textContent='Ingresa con tu cuenta autorizada';return;}
+ $auth('sessionName').textContent=user.email;
+ $auth('cloudStatus').textContent='Cargando datos de Firebase…';
+ try{
+  // Los roles se verifican por Firestore; esta identificación local solo oculta la interfaz clínica.
+  const r=await getDocs(collection(firestore,'tv3_clinica'));
+  currentRole='terapeuta';
+ }catch(err){currentRole='admin';}
+ try{await cargar();}catch(err){$auth('cloudStatus').textContent='Error al cargar: '+err.code+' (revisa reglas tv3_*)';}
+});
+
 // ===================== CONFIGURACIÓN (según PDF de presupuesto) =====================
 const LUGARES = {
   consulta:  {nombre:"En consulta", precio:39000, dir:"Consulta TerapiVet, La Serena"},
@@ -128,7 +193,7 @@ function fonoWA(f){
   if(!n.startsWith("56") && n.length>=10 && n.length<=15) return n; // otros países
   return null;
 }
-let seq = 100; const id = () => ++seq;
+let seq = 100; const id = () => { seq=Math.max(seq+1, Date.now()*1000+Math.floor(Math.random()*1000)); return seq; };
 const $ = s => document.querySelector(s);
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400);}
 // Reparte un total según porcentajes y ajusta el redondeo para que la suma calce exacta
@@ -140,51 +205,24 @@ function repartir(total, dist){
 }
 
 // ===================== DATOS FICTICIOS =====================
-const DB = {
- config:{distrib:[{k:"Impuesto",pct:15},{k:"Ahorro",pct:10},{k:"Reinversión",pct:20},{k:"Ganancia",pct:55}]},
- tutores:[
-  {id:1,nombre:"María González",fono:"+56 9 1111 1111",direccion:"Av. del Mar 1234, La Serena"},
-  {id:2,nombre:"Pedro Rojas",fono:"+56 9 2222 2222",direccion:"Los Pinos 55, Coquimbo"},
-  {id:3,nombre:"Carla Muñoz",fono:"+56 9 3333 3333",direccion:"Balmaceda 890, La Serena"}
- ],
- pacientes:[
-  {id:1,tutor:1,nombre:"Toby",especie:"Perro",raza:"Golden Retriever",edad:"10 años",peso:"32 kg",vet:"Clínica Hannover",
-   diagnostico:"Displasia de cadera bilateral, artrosis",plan:"Masoterapia, TENS y ejercicios activos 2 veces por semana"},
-  {id:2,tutor:2,nombre:"Max",especie:"Perro",raza:"Quiltro",edad:"6 años",peso:"18 kg",vet:"Dr. externo",
-   diagnostico:"Post quirúrgico rodilla derecha (LCCr)",plan:"Magnetoterapia y ejercicios pasivos, progresar a activos"},
-  {id:3,tutor:3,nombre:"Luna",especie:"Gato",raza:"Doméstico",edad:"12 años",peso:"4 kg",vet:"Clínica Hannover",
-   diagnostico:"Debilidad de tren posterior",plan:"Evaluar respuesta a electroestimulación"}
- ],
- packs:[
-  {id:1,paciente:1,sesiones:8,precio:295200,inicio:d(-20),estado:"Activo"},
-  {id:2,paciente:2,sesiones:4,precio:155800,inicio:d(-40),estado:"Activo"}
- ],
- sesiones:[
-  {id:1,paciente:1,pack:1,fecha:d(-20),hora:"10:00",lugar:"domicilio",estado:"realizada",evolucion:"Evaluación inicial. Dolor 6/10. Se entregan ejercicios para el hogar.",precio:0},
-  {id:2,paciente:1,pack:1,fecha:d(-13),hora:"10:00",lugar:"domicilio",estado:"realizada",evolucion:"Mejor apoyo de extremidad izquierda. Dolor 5/10.",precio:0},
-  {id:3,paciente:1,pack:1,fecha:d(-6),hora:"10:00",lugar:"domicilio",estado:"tardia",evolucion:"",precio:0},
-  {id:4,paciente:1,pack:1,fecha:d(-4),hora:"10:00",lugar:"domicilio",estado:"realizada",evolucion:"Camina con más soltura. Dolor 4/10.",precio:0},
-  {id:5,paciente:1,pack:1,fecha:d(0),hora:"10:00",lugar:"domicilio",estado:"confirmada",evolucion:"",precio:0},
-  {id:6,paciente:2,pack:2,fecha:d(-40),hora:"16:00",lugar:"domicilio",estado:"realizada",evolucion:"Evaluación post quirúrgica.",precio:0},
-  {id:7,paciente:2,pack:2,fecha:d(-17),hora:"16:00",lugar:"domicilio",estado:"realizada",evolucion:"Rango de movimiento mejorando.",precio:0},
-  {id:8,paciente:3,pack:null,fecha:d(-2),hora:"12:00",lugar:"hannover",estado:"realizada",evolucion:"Buena tolerancia a electroestimulación.",precio:41000},
-  {id:9,paciente:3,pack:null,fecha:d(0),hora:"15:30",lugar:"hannover",estado:"agendada",evolucion:"",precio:41000},
-  {id:10,paciente:2,pack:2,fecha:d(2),hora:"16:00",lugar:"domicilio",estado:"agendada",evolucion:"",precio:0}
- ],
- pagos:[
-  {id:1,paciente:1,pack:1,fecha:d(-20),monto:295200,medio:"Transferencia",doc:"Boleta 1021",separacion:1},
-  {id:2,paciente:2,pack:2,fecha:d(-40),monto:155800,medio:"Transferencia",doc:"Boleta 1015",separacion:1},
-  {id:3,paciente:3,pack:null,fecha:d(-2),monto:41000,medio:"Débito",doc:"Boleta 1030",separacion:null}
- ],
- separaciones:[
-  {id:1,fecha:d(-14),total:451000,cuenta:"Cuenta de ahorro",nota:"Separación ejemplo",
-   detalle:[{k:"Impuesto",pct:15,monto:67650},{k:"Ahorro",pct:10,monto:45100},{k:"Reinversión",pct:20,monto:90200},{k:"Ganancia",pct:55,monto:248050}]}
- ],
- gastos:[
-  {id:1,fecha:d(-10),categoria:"Insumos",descripcion:"Electrodos y gel conductor",monto:28500,doc:"Factura 5521"}
- ]
-};
-
+const DB = {config:{distrib:[{k:"Impuesto",pct:15},{k:"Ahorro",pct:10},{k:"Reinversión",pct:20},{k:"Ganancia",pct:55}]},tutores:[],pacientes:[],packs:[],sesiones:[],pagos:[],separaciones:[],gastos:[]};
+  // No se cargan los datos ficticios de v2.1: el piloto parte vacío y usa colecciones tv3_*.
+  let currentRole="", ready=false, pending=false, lastSaved="";
+  const serializar=()=>JSON.stringify(DB);
+  const snapshot=()=>JSON.parse(JSON.stringify(DB));
+  function guardarCambios(antes){
+    if(!ready || pending) return;
+    const despues=snapshot();
+    if(JSON.stringify(antes)===JSON.stringify(despues)) return;
+    pending=true; document.querySelector('#cloudStatus').textContent='Guardando en Firebase…';
+    window.firebaseGuardar(antes,despues).then(()=>{
+      pending=false; lastSaved=serializar(); document.querySelector('#cloudStatus').textContent='✓ Cambios guardados en Firebase';
+    }).catch(err=>{
+      pending=false; Object.assign(DB,antes); render();
+      document.querySelector('#cloudStatus').textContent='ERROR: no se guardó ('+(err.code||err.message)+'). Cambios revertidos.';
+    });
+  }
+  function sinDatosClinicos(){return currentRole!=="terapeuta";}
 // ===================== CÁLCULOS DE NEGOCIO =====================
 const tutorDe = p => DB.tutores.find(t=>t.id===p.tutor)||{};
 const pac = i => DB.pacientes.find(p=>p.id===i);
@@ -240,7 +278,7 @@ const icsEsc = s => String(s).replace(/\\/g,"\\\\").replace(/[,;]/g,m=>"\\"+m).r
 function descargarICS(s){
   const e=datosEvento(s);
   const ahora=new Date(); const utc=ahora.toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
-  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//TerapiVet//Prototipo v2.1//ES","CALSCALE:GREGORIAN","METHOD:PUBLISH",
+  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//TerapiVet//Piloto v3.0//ES","CALSCALE:GREGORIAN","METHOD:PUBLISH",
     "BEGIN:VEVENT",`UID:terapivet-sesion-${s.id}-${s.fecha}@terapivet`,`DTSTAMP:${utc}`,
     `DTSTART:${stamp(e.ini)}`,`DTEND:${stamp(e.fin)}`,`SUMMARY:${icsEsc(e.titulo)}`,
     `LOCATION:${icsEsc(e.ubic)}`,`DESCRIPTION:${icsEsc(e.desc)}`,
@@ -270,7 +308,7 @@ function sesionCard(s, conPaciente=true){
    <div class="mut">${fmt(s.fecha)} · ${LUGARES[s.lugar].nombre}</div>
    <div class="mut">${pk?`Pack ${pk.sesiones} sesiones · quedan ${packInfo(pk).pendientes}`:`Sesión suelta · ${clp(s.precio)}`}</div>
    </div><span class="tag ${e.c}">${e.t}</span></div>
-   ${s.evolucion?`<div class="ev">${esc(s.evolucion)}</div>`:""}
+   ${s.evolucion&&!sinDatosClinicos()?`<div class="ev">${esc(s.evolucion)}</div>`:""}
    ${s.wa&&abierta?`<div class="mut">💬 WhatsApp abierto: ${esc(s.wa)}</div>`:""}
    ${abierta?`<div class="actions">
      ${s.estado==="agendada"?`<button type="button" class="sm sec" data-a="confirmar" data-id="${s.id}">✔ Confirmar</button>`:""}
@@ -304,7 +342,7 @@ function vPacientes(){
    <div class="mut">Tutor: ${esc(t.nombre)} · ${esc(t.fono)}</div></div>
    ${pk?`<span class="tag t-info">Pack ${i.usadas}/${pk.sesiones}</span>`:`<span class="tag t-gray">Sin pack</span>`}</div>
    ${pk?`<div class="bar"><i style="width:${Math.min(100,i.usadas/pk.sesiones*100)}%"></i></div>`:""}
-   <div class="mut">${esc(p.diagnostico)}</div>
+   ${!sinDatosClinicos()?`<div class="mut">${esc(p.diagnostico||"")}</div>`:""}
    <div class="actions"><button type="button" class="sm" data-a="ficha" data-id="${p.id}">Ficha clínica</button>
    ${!pk?`<button type="button" class="sm sec" data-a="venderPack" data-id="${p.id}">Vender pack</button>`:""}</div></div>`;}).join("")}`;
 }
@@ -381,8 +419,8 @@ function abrir(html,onOk,txtOk="Guardar"){
   $("#cerrar").addEventListener("click",()=>dlg.close());
   $("#f").addEventListener("submit",e=>{e.preventDefault(); if(!onOk) return;
     const fd=Object.fromEntries(new FormData(e.target));
-    const r=onOk(fd); if(typeof r==="string"){$("#fmsg").textContent=r;return;}
-    dlg.close();render();});
+    const antes=snapshot(); const r=onOk(fd); if(typeof r==="string"){$("#fmsg").textContent=r;return;}
+    dlg.close();render();guardarCambios(antes);});
   dlg.showModal();
 }
 const optPac = () => DB.pacientes.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(tutorDe(p).nombre)})</option>`).join("");
@@ -398,11 +436,11 @@ const ACC = {
    <label for="n6">Veterinario tratante</label><input id="n6" name="vet">
    <label for="n7">Tutor</label><input id="n7" name="tutor"><label for="n8">Teléfono</label><input id="n8" name="fono" type="tel">
    <label for="n9">Dirección</label><input id="n9" name="direccion">
-   <label for="n10">Diagnóstico (evaluación inicial)</label><textarea id="n10" name="diagnostico"></textarea>
-   <label for="n11">Plan de tratamiento</label><textarea id="n11" name="plan"></textarea>`, f=>{
+   ${!sinDatosClinicos()?`<label for="n10">Diagnóstico (evaluación inicial)</label><textarea id="n10" name="diagnostico"></textarea>`:""}
+   ${!sinDatosClinicos()?`<label for="n11">Plan de tratamiento</label><textarea id="n11" name="plan"></textarea>`:""}`, f=>{
     if(!f.nombre.trim()||!f.tutor.trim()) return "Ingresa el nombre del paciente y del tutor.";
     const t={id:id(),nombre:f.tutor.trim(),fono:f.fono,direccion:f.direccion}; DB.tutores.push(t);
-    DB.pacientes.push({id:id(),tutor:t.id,nombre:f.nombre.trim(),especie:f.especie,raza:f.raza,edad:f.edad,peso:f.peso,vet:f.vet,diagnostico:f.diagnostico,plan:f.plan});
+    DB.pacientes.push({id:id(),tutor:t.id,nombre:f.nombre.trim(),especie:f.especie,raza:f.raza,edad:f.edad,peso:f.peso,vet:f.vet,diagnostico:f.diagnostico||"",plan:f.plan||""});
     toast("Paciente registrado");
   });
  },
@@ -483,9 +521,9 @@ const ACC = {
   $("#w2").addEventListener("input",upd); $("#w3").addEventListener("input",upd);
   $("#wGo").addEventListener("click",e=>{
     if(!$("#wGo").href){e.preventDefault();return;}
-    const tel=$("#w2").value.trim(); if(tel && tel!==t.fono) t.fono=tel; // guarda el teléfono corregido
+    const antes=snapshot(); const tel=$("#w2").value.trim(); if(tel && tel!==t.fono) t.fono=tel; // guarda el teléfono corregido
     const ahora=new Date(); s.wa=`${fmtL(iso(ahora))} ${String(ahora.getHours()).padStart(2,"0")}:${String(ahora.getMinutes()).padStart(2,"0")}`;
-    setTimeout(()=>{dlg.close();render();toast("WhatsApp abierto. Recuerda tocar Enviar.");},300);
+    guardarCambios(antes); setTimeout(()=>{dlg.close();render();toast("WhatsApp abierto. Recuerda tocar Enviar.");},300);
   });
   upd();
  },
@@ -501,6 +539,7 @@ const ACC = {
   $("#calApple").addEventListener("click",()=>descargarICS(s));
  },
  ficha(i){
+    if(sinDatosClinicos()){toast("Ficha clínica reservada para la terapeuta");return;}
   const p=pac(i), t=tutorDe(p), pks=DB.packs.filter(k=>k.paciente===i);
   const ses=DB.sesiones.filter(s=>s.paciente===i&&!["agendada","confirmada"].includes(s.estado)).sort((a,b)=>b.fecha.localeCompare(a.fecha));
   abrir(`<h2>🐾 ${esc(p.nombre)}</h2>
@@ -597,7 +636,7 @@ const ACC = {
 
 document.addEventListener("click",e=>{
   const n=e.target.closest("#nav button"); if(n){vista=n.dataset.v;render();window.scrollTo(0,0);return;}
-  const b=e.target.closest("[data-a]"); if(b && ACC[b.dataset.a]) ACC[b.dataset.a](b.dataset.id?+b.dataset.id:undefined);
+  const b=e.target.closest("[data-a]"); if(b && ACC[b.dataset.a]) {if(!ready || pending){toast("Espera a que termine la sincronización");return;} const antes=snapshot(); ACC[b.dataset.a](b.dataset.id?+b.dataset.id:undefined); guardarCambios(antes);}
 });
 render();
 
