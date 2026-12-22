@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>TerapiVet · TerapiVet v3.2</title>
+<title>TerapiVet · TerapiVet v3.3</title>
 <style>
 :root{--pri:#0f766e;--pri2:#14b8a6;--bg:#f4f7f6;--card:#fff;--txt:#1f2937;--mut:#6b7280;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--bd:#e5e7eb}
 *{box-sizing:border-box}
@@ -73,7 +73,7 @@ nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#
 </style>
 </head>
 <body>
-<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v3.2</small></header>
+<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v3.3</small></header>
 
 <section id="loginPanel" class="card" style="max-width:520px;margin:20px auto"><h3>Acceso TerapiVet</h3><form id="loginForm"><label>Correo</label><input type="email" id="loginEmail" required autocomplete="username"><label>Contraseña</label><input type="password" id="loginPass" required autocomplete="current-password"><button>Iniciar sesión</button></form><p id="loginError" class="msg err" aria-live="polite"></p></section><div id="sessionBar" class="demo" hidden><span id="sessionName"></span> · <button id="logoutBtn" type="button" class="sm sec">Cerrar sesión</button></div><div id="cloudStatus" class="demo" aria-live="polite">Esperando inicio de sesión</div><main id="app" hidden></main>
 
@@ -124,9 +124,62 @@ function vistaUsuarios(){
  <form id="userForm"><label>UID de Firebase Authentication</label><input id="userUid" required placeholder="UID exacto"><label>Correo (referencia)</label><input id="userEmail" type="email" required><label>Rol</label><select id="userRole"><option value="terapeuta">Terapeuta</option><option value="recepcion">Recepción</option></select><label><input id="userActive" type="checkbox" checked style="width:auto"> Acceso activo</label><button type="submit">Guardar permisos</button></form><p id="userError" class="msg"></p></div>
  <div class="card"><h3>Usuarios autorizados</h3><table><tr><th>Correo / UID</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr>${userDirectory.map(u=>`<tr><td>${esc(u.email||'')}<br><small>${esc(u.uid)}</small></td><td>${esc(u.rol||'')}</td><td>${u.activo?'Activo':'Bloqueado'}</td><td><button class="sec sm" data-edituid="${esc(u.uid)}">Editar</button></td></tr>`).join('')}</table></div>`;
 }
-function limpiarListeners(){listeners.forEach(fn=>fn());listeners=[];}
+// Sincronización en tiempo real. No reconstruir formularios abiertos ni pisar guardados pendientes.
+const realtimeCache=new Map();
+let realtimeTimer=null, realtimeQueued=false, realtimeStarted=false;
+const realtimeKeys=[...COLECCIONES,'config'];
+function programarActualizacion(){
+ realtimeQueued=true;
+ clearTimeout(realtimeTimer);
+ realtimeTimer=setTimeout(aplicarActualizacion,350);
+}
+function aplicarActualizacion(){
+ if(!realtimeQueued||!ready||pending||document.getElementById('dlg').open)return;
+ if(!realtimeKeys.every(k=>realtimeCache.has(k)))return;
+ const nuevas={};
+ for(const k of COLECCIONES) nuevas[k]=realtimeCache.get(k).map(x=>({...x}));
+ const configDocs=realtimeCache.get('config');
+ nuevas.config={distrib:configDocs.find(x=>x.__docId==='principal')?.distrib||DEFAULT_CONFIG};
+ if(userRole==='terapeuta'){
+  const mapa=new Map(realtimeCache.get('clinica').map(x=>[x.__docId,x]));
+  nuevas.pacientes.forEach(p=>{const c=mapa.get(String(p.id))||{};p.diagnostico=c.diagnostico||'';p.plan=c.plan||'';});
+  nuevas.sesiones.forEach(t=>{t.evolucion=mapa.get('s'+t.id)?.evolucion||'';});
+ }
+ // Evita repintar si no hubo cambios reales en los datos.
+ if(JSON.stringify(nuevas)!==JSON.stringify(DB)){
+  Object.assign(DB,nuevas);
+  seq=Math.max(100,...COLECCIONES.flatMap(k=>DB[k].map(x=>Number(x.id)||0)));
+  render();
+  document.getElementById('cloudStatus').textContent='✓ Sincronizado automáticamente con Firebase';
+ }
+ realtimeQueued=false;
+}
+function iniciarTiempoReal(){
+ if(realtimeStarted)return;
+ realtimeStarted=true;
+ const keys=[...COLECCIONES,'config',...(userRole==='terapeuta'?['clinica']:[])];
+ realtimeKeys.length=0;realtimeKeys.push(...keys);
+ for(const k of keys){
+  if(userRole==='recepcion'&&['pagos','separaciones','gastos','config'].includes(k)){
+   realtimeCache.set(k,[]);continue;
+  }
+  const col=k==='config'?'tv3_config':k==='clinica'?'tv3_clinica':nombreColeccion(k);
+  const stop=onSnapshot(collection(firestore,col),snapshot=>{
+   realtimeCache.set(k,snapshot.docs.map(d=>({...d.data(),__docId:d.id})).map(x=>{
+    if(k!=='config'&&k!=='clinica')delete x.__docId;
+    return x;
+   }));
+   programarActualizacion();
+  },err=>{
+   document.getElementById('cloudStatus').textContent='Sincronización interrumpida: '+(err.code||err.message);
+  });
+  listeners.push(stop);
+ }
+ programarActualizacion();
+}
+function limpiarListeners(){listeners.forEach(fn=>fn());listeners=[];realtimeStarted=false;realtimeCache.clear();realtimeQueued=false;clearTimeout(realtimeTimer);}
 async function cargar(){
- const resultados=await Promise.all([...COLECCIONES.map(k=>userRole==='recepcion'&&['pagos','separaciones','gastos'].includes(k)?Promise.resolve({docs:[]}):getDocs(collection(firestore,nombreColeccion(k)))),userRole==='recepcion'?Promise.resolve({docs:[]}):getDocs(collection(firestore,'tv3_config'))]);
+ const resultados=await Promise.all([...COLECCIONES.map(k=>getDocs(collection(firestore,nombreColeccion(k)))),getDocs(collection(firestore,'tv3_config'))]);
  COLECCIONES.forEach((k,i)=>DB[k]=resultados[i].docs.map(x=>x.data()));
  const cfg=resultados[resultados.length-1].docs.find(x=>x.id==='principal');
  DB.config={distrib:cfg?.data().distrib||DEFAULT_CONFIG};
@@ -139,6 +192,7 @@ async function cargar(){
  seq=Math.max(100,...COLECCIONES.flatMap(k=>DB[k].map(x=>Number(x.id)||0)));
  ready=true; lastSaved=serializar(); render();
  document.querySelector('#cloudStatus').textContent='✓ Datos cargados desde Firebase';
+ iniciarTiempoReal();
 }
 function sanitizar(k,obj){const x={...obj};if(k==='pacientes'){delete x.diagnostico;delete x.plan;}if(k==='sesiones') delete x.evolucion;return x;}
 window.firebaseGuardar=async (antes,despues)=>{
@@ -231,7 +285,7 @@ function fonoWA(f){
   if(!n.startsWith("56") && n.length>=10 && n.length<=15) return n; // otros países
   return null;
 }
-let seq = 100; const id = () => ++seq;
+let seq = 100; const id = () => Date.now()*1000+Math.floor(Math.random()*1000);
 const $ = s => document.querySelector(s);
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400);}
 // Reparte un total según porcentajes y ajusta el redondeo para que la suma calce exacta
@@ -255,9 +309,11 @@ const DB = {config:{distrib:[{k:"Impuesto",pct:15},{k:"Ahorro",pct:10},{k:"Reinv
     pending=true; document.querySelector('#cloudStatus').textContent='Guardando en Firebase…';
     window.firebaseGuardar(antes,despues).then(()=>{
       pending=false; lastSaved=serializar(); document.querySelector('#cloudStatus').textContent='✓ Cambios guardados en Firebase';
+      programarActualizacion();
     }).catch(err=>{
       pending=false; Object.assign(DB,antes); render();
       document.querySelector('#cloudStatus').textContent='ERROR: no se guardó ('+(err.code||err.message)+'). Cambios revertidos.';
+      programarActualizacion();
     });
   }
   function sinDatosClinicos(){return currentRole!=="terapeuta";}
@@ -491,7 +547,7 @@ document.addEventListener('submit',async e=>{
  e.preventDefault();
  const err=document.getElementById('userError');
  const uid=document.getElementById('userUid').value.trim(),email=document.getElementById('userEmail').value.trim().toLowerCase(),rol=document.getElementById('userRole').value,activo=document.getElementById('userActive').checked;
- if(userRole!=='administrador'||!uid||(!['terapeuta','recepcion'].includes(rol)&&uid!==ADMIN_UID))return;
+ if(userRole!=='administrador'||!uid||!['terapeuta','recepcion'].includes(rol))return;
  if(uid===ADMIN_UID && (!activo||rol!=='administrador')){err.textContent='No puedes bloquear ni cambiar el rol del administrador principal.';return;}
  try{await setDoc(doc(firestore,'tv3_usuarios',uid),{email,rol,activo,actualizado:new Date().toISOString()});await cargarUsuarios();}
  catch(ex){err.textContent='No se guardó: '+(ex.code||ex.message);}
@@ -505,6 +561,7 @@ document.addEventListener('click',e=>{
 });
 // ===================== DIÁLOGOS =====================
 const dlg=$("#dlg");
+dlg.addEventListener("close",()=>{if(realtimeQueued)programarActualizacion();});
 function abrir(html,onOk,txtOk="Guardar"){
   $("#dlgBody").innerHTML = `<form id="f" novalidate>${html}<div class="msg err" id="fmsg" aria-live="polite"></div><div class="actions" style="justify-content:flex-end;margin-top:16px">
    <button type="button" class="sec" id="cerrar">${onOk?"Cancelar":"Cerrar"}</button>${onOk?`<button type="submit">${txtOk}</button>`:""}</div></form>`;
