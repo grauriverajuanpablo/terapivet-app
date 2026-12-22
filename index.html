@@ -11,10 +11,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>TerapiVet · v3.0</title>
+<title>TerapiVet · TerapiVet v3.2</title>
 <style>
 :root{--pri:#0f766e;--pri2:#14b8a6;--bg:#f4f7f6;--card:#fff;--txt:#1f2937;--mut:#6b7280;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--bd:#e5e7eb}
-*{box-sizing:border-box} [hidden]{display:none!important}
+*{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 header{background:var(--pri);color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
 header h1{margin:0;font-size:20px}
@@ -69,10 +69,11 @@ td.r,th.r{text-align:right}
 .fondo b{display:block;font-size:17px}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1414;--card:#132222;--txt:#e5e7eb;--mut:#9ca3af;--bd:#244040}
 nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#0b1414}.fondo div{background:#0b1414}button.sec{background:#1d3a37;color:#5eead4}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v3.0</small></header>
+<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v3.2</small></header>
 
 <section id="loginPanel" class="card" style="max-width:520px;margin:20px auto"><h3>Acceso TerapiVet</h3><form id="loginForm"><label>Correo</label><input type="email" id="loginEmail" required autocomplete="username"><label>Contraseña</label><input type="password" id="loginPass" required autocomplete="current-password"><button>Iniciar sesión</button></form><p id="loginError" class="msg err" aria-live="polite"></p></section><div id="sessionBar" class="demo" hidden><span id="sessionName"></span> · <button id="logoutBtn" type="button" class="sm sec">Cerrar sesión</button></div><div id="cloudStatus" class="demo" aria-live="polite">Esperando inicio de sesión</div><main id="app" hidden></main>
 
@@ -82,6 +83,7 @@ nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#
  <button type="button" data-v="agenda"><span>📅</span>Agenda</button>
  <button type="button" data-v="pagos"><span>💰</span>Pagos</button>
  <button type="button" data-v="finanzas"><span>📊</span>Finanzas</button>
+ <button type="button" data-v="admin" id="adminNav" hidden><span>⚙️</span>Usuarios</button>
 </nav>
 
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
@@ -89,17 +91,42 @@ nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#
 
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import {getFirestore,collection,doc,getDocs,onSnapshot,writeBatch,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail,createUserWithEmailAndPassword} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {getFirestore,collection,doc,getDocs,getDoc,onSnapshot,writeBatch,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 const firebaseConfig={apiKey:'AIzaSyBtOESWBFJ3otFonS9shnR3Fmqg6r2P3KY',authDomain:'terapivet-app.firebaseapp.com',projectId:'terapivet-app',storageBucket:'terapivet-app.firebasestorage.app',messagingSenderId:'951181986119',appId:'1:951181986119:web:1ffc71c14d7ef6becb6462'};
 const firebaseApp=initializeApp(firebaseConfig), auth=getAuth(firebaseApp), firestore=getFirestore(firebaseApp);
+// Instancia independiente: crear usuarios no cierra la sesión del administrador.
+const creationApp=initializeApp(firebaseConfig,'terapivet-user-creation');
+const creationAuth=getAuth(creationApp);
 const COLECCIONES=['tutores','pacientes','packs','sesiones','pagos','separaciones','gastos'];
 const DEFAULT_CONFIG=[{k:'Impuesto',pct:15},{k:'Ahorro',pct:10},{k:'Reinversión',pct:20},{k:'Ganancia',pct:55}];
 const nombreColeccion=k=>'tv3_'+k;
 let listeners=[];
+let userRole='', userActive=false, userDirectory=[];
+const ADMIN_UID='0pzUSvQ1e4SqXoGk2GcclIvqrN03';
+const rolesPermitidos=['administrador','terapeuta','recepcion'];
+async function cargarUsuarios(){
+ if(userRole!=='administrador')return;
+ const snap=await getDocs(collection(firestore,'tv3_usuarios'));
+ userDirectory=snap.docs.map(d=>({uid:d.id,...d.data()}));
+ if(typeof render==='function' && vista==='admin')render();
+}
+function vistaUsuarios(){
+ if(userRole!=='administrador')return '<div class="card">Acceso restringido.</div>';
+ return `<div class="card"><h2>Administración de usuarios</h2><p class="mut">Crea cuentas con correo y contraseña desde aquí. También puedes editar roles y bloquear el acceso a los datos.</p>
+ <h3>Crear cuenta nueva</h3><form id="createUserForm">
+ <label>Correo electrónico</label><input id="newEmail" type="email" required autocomplete="off">
+ <label>Contraseña inicial (mínimo 12 caracteres)</label><input id="newPass" type="password" required minlength="12" autocomplete="new-password">
+ <label>Confirmar contraseña</label><input id="newPass2" type="password" required minlength="12" autocomplete="new-password">
+ <label>Rol</label><select id="newRole"><option value="terapeuta">Terapeuta</option><option value="recepcion">Recepción</option></select>
+ <button type="submit" id="createUserButton">Crear cuenta y autorizar</button></form><p id="createUserMsg" class="msg" aria-live="polite"></p>
+ <hr style="margin:24px 0;border:0;border-top:1px solid var(--bd)"><h3>Editar permisos de cuenta existente</h3>
+ <form id="userForm"><label>UID de Firebase Authentication</label><input id="userUid" required placeholder="UID exacto"><label>Correo (referencia)</label><input id="userEmail" type="email" required><label>Rol</label><select id="userRole"><option value="terapeuta">Terapeuta</option><option value="recepcion">Recepción</option></select><label><input id="userActive" type="checkbox" checked style="width:auto"> Acceso activo</label><button type="submit">Guardar permisos</button></form><p id="userError" class="msg"></p></div>
+ <div class="card"><h3>Usuarios autorizados</h3><table><tr><th>Correo / UID</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr>${userDirectory.map(u=>`<tr><td>${esc(u.email||'')}<br><small>${esc(u.uid)}</small></td><td>${esc(u.rol||'')}</td><td>${u.activo?'Activo':'Bloqueado'}</td><td><button class="sec sm" data-edituid="${esc(u.uid)}">Editar</button></td></tr>`).join('')}</table></div>`;
+}
 function limpiarListeners(){listeners.forEach(fn=>fn());listeners=[];}
 async function cargar(){
- const resultados=await Promise.all([...COLECCIONES.map(k=>getDocs(collection(firestore,nombreColeccion(k)))),getDocs(collection(firestore,'tv3_config'))]);
+ const resultados=await Promise.all([...COLECCIONES.map(k=>userRole==='recepcion'&&['pagos','separaciones','gastos'].includes(k)?Promise.resolve({docs:[]}):getDocs(collection(firestore,nombreColeccion(k)))),userRole==='recepcion'?Promise.resolve({docs:[]}):getDocs(collection(firestore,'tv3_config'))]);
  COLECCIONES.forEach((k,i)=>DB[k]=resultados[i].docs.map(x=>x.data()));
  const cfg=resultados[resultados.length-1].docs.find(x=>x.id==='principal');
  DB.config={distrib:cfg?.data().distrib||DEFAULT_CONFIG};
@@ -111,7 +138,7 @@ async function cargar(){
  }
  seq=Math.max(100,...COLECCIONES.flatMap(k=>DB[k].map(x=>Number(x.id)||0)));
  ready=true; lastSaved=serializar(); render();
- document.querySelector('#cloudStatus').textContent='✓ Datos cargados desde Firebase. Recarga para ver cambios de otro dispositivo';
+ document.querySelector('#cloudStatus').textContent='✓ Datos cargados desde Firebase';
 }
 function sanitizar(k,obj){const x={...obj};if(k==='pacientes'){delete x.diagnostico;delete x.plan;}if(k==='sesiones') delete x.evolucion;return x;}
 window.firebaseGuardar=async (antes,despues)=>{
@@ -142,15 +169,26 @@ $auth('logoutBtn').addEventListener('click',()=>signOut(auth));
 onAuthStateChanged(auth,async user=>{
  ready=false; limpiarListeners();
  $auth('loginPanel').hidden=!!user; $auth('app').hidden=!user; $auth('nav').hidden=!user;$auth('sessionBar').hidden=!user;
- if(!user){COLECCIONES.forEach(k=>DB[k]=[]);DB.config={distrib:DEFAULT_CONFIG};currentRole='';$auth('cloudStatus').textContent='Ingresa con tu cuenta autorizada';return;}
+ if(!user){userRole='';userActive=false;document.getElementById('adminNav').hidden=true;COLECCIONES.forEach(k=>DB[k]=[]);DB.config={distrib:DEFAULT_CONFIG};currentRole='';$auth('cloudStatus').textContent='Ingresa con tu cuenta autorizada';return;}
  $auth('sessionName').textContent=user.email;
  $auth('cloudStatus').textContent='Cargando datos de Firebase…';
  try{
-  // Los roles se verifican por Firestore; esta identificación local solo oculta la interfaz clínica.
-  const r=await getDocs(collection(firestore,'tv3_clinica'));
-  currentRole='terapeuta';
- }catch(err){currentRole='admin';}
- try{await cargar();}catch(err){$auth('cloudStatus').textContent='Error al cargar: '+err.code+' (revisa reglas tv3_*)';}
+  const perfil=await getDoc(doc(firestore,'tv3_usuarios',user.uid));
+  const datos=perfil.exists()?perfil.data():{};
+  userRole=user.uid===ADMIN_UID?'administrador':datos.rol||'';
+  userActive=user.uid===ADMIN_UID||datos.activo===true;
+  if(!userActive || !rolesPermitidos.includes(userRole)){
+   $auth('cloudStatus').textContent='Cuenta sin autorización o desactivada. Contacta al administrador.';
+   $auth('app').hidden=true;$auth('nav').hidden=true;return;
+  }
+  currentRole=userRole==='terapeuta'?'terapeuta':'admin';
+  document.getElementById('adminNav').hidden=userRole!=='administrador';
+  document.querySelector('[data-v="finanzas"]').hidden=userRole==='recepcion';
+  if(userRole==='recepcion' && vista==='finanzas')vista='hoy';
+  await cargar();
+  if(userRole==='administrador')await cargarUsuarios();
+ }catch(err){$auth('cloudStatus').textContent='Error de acceso: '+(err.code||err.message);$auth('app').hidden=true;$auth('nav').hidden=true;}
+
 });
 
 // ===================== CONFIGURACIÓN (según PDF de presupuesto) =====================
@@ -193,7 +231,7 @@ function fonoWA(f){
   if(!n.startsWith("56") && n.length>=10 && n.length<=15) return n; // otros países
   return null;
 }
-let seq = 100; const id = () => { seq=Math.max(seq+1, Date.now()*1000+Math.floor(Math.random()*1000)); return seq; };
+let seq = 100; const id = () => ++seq;
 const $ = s => document.querySelector(s);
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400);}
 // Reparte un total según porcentajes y ajusta el redondeo para que la suma calce exacta
@@ -407,10 +445,64 @@ function vFinanzas(){
    ${PACKS.map(p=>`<tr><td>Pack ${p.ses} sesiones a domicilio La Serena</td><td class="r">${clp(p.precio)}</td></tr>`).join("")}</table></div>`;
 }
 function render(){
-  $("#app").innerHTML = ({hoy:vHoy,pacientes:vPacientes,agenda:vAgenda,pagos:vPagos,finanzas:vFinanzas})[vista]();
+  if(vista==='admin'&&userRole!=='administrador')vista='hoy';
+  if(vista==='finanzas'&&userRole==='recepcion')vista='hoy';
+  $("#app").innerHTML = ({hoy:vHoy,pacientes:vPacientes,agenda:vAgenda,pagos:vPagos,finanzas:vFinanzas,admin:vistaUsuarios})[vista]();
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===vista));
 }
 
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='createUserForm')return;
+ e.preventDefault();
+ const msg=document.getElementById('createUserMsg');
+ const button=document.getElementById('createUserButton');
+ if(userRole!=='administrador'||auth.currentUser?.uid!==ADMIN_UID)return;
+ const email=document.getElementById('newEmail').value.trim().toLowerCase();
+ const pass=document.getElementById('newPass').value;
+ const pass2=document.getElementById('newPass2').value;
+ const rol=document.getElementById('newRole').value;
+ if(pass.length<12||pass!==pass2||!['terapeuta','recepcion'].includes(rol)){
+   msg.textContent='Revisa la contraseña (mínimo 12 caracteres) y el rol.';return;
+ }
+ button.disabled=true;msg.textContent='Creando cuenta…';
+ let createdUid='';
+ try{
+  const credential=await createUserWithEmailAndPassword(creationAuth,email,pass);
+  createdUid=credential.user.uid;
+  await signOut(creationAuth);
+  await setDoc(doc(firestore,'tv3_usuarios',createdUid),{
+    email,rol,activo:true,actualizado:new Date().toISOString()
+  });
+  // No mostrar ni almacenar la contraseña después de crear la cuenta.
+  document.getElementById('createUserForm').reset();
+  await cargarUsuarios();
+  msg.textContent='Cuenta creada y autorizada. El usuario ya puede iniciar sesión.';
+ }catch(err){
+  msg.textContent=createdUid
+   ? 'La cuenta se creó en Authentication, pero no se pudo autorizar en Firestore. UID: '+createdUid+'. Corrige permisos y autorízala desde Editar permisos. Error: '+(err.code||err.message)
+   : 'No se pudo crear la cuenta: '+(err.code||err.message);
+ }finally{
+  try{if(creationAuth.currentUser)await signOut(creationAuth);}catch(_){}
+  button.disabled=false;
+ }
+});
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='userForm')return;
+ e.preventDefault();
+ const err=document.getElementById('userError');
+ const uid=document.getElementById('userUid').value.trim(),email=document.getElementById('userEmail').value.trim().toLowerCase(),rol=document.getElementById('userRole').value,activo=document.getElementById('userActive').checked;
+ if(userRole!=='administrador'||!uid||(!['terapeuta','recepcion'].includes(rol)&&uid!==ADMIN_UID))return;
+ if(uid===ADMIN_UID && (!activo||rol!=='administrador')){err.textContent='No puedes bloquear ni cambiar el rol del administrador principal.';return;}
+ try{await setDoc(doc(firestore,'tv3_usuarios',uid),{email,rol,activo,actualizado:new Date().toISOString()});await cargarUsuarios();}
+ catch(ex){err.textContent='No se guardó: '+(ex.code||ex.message);}
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-edituid]');if(!b)return;
+ const u=userDirectory.find(x=>x.uid===b.dataset.edituid);if(!u)return;
+ document.getElementById('userUid').value=u.uid;document.getElementById('userEmail').value=u.email||'';
+ document.getElementById('userRole').value=u.rol||'recepcion';document.getElementById('userActive').checked=!!u.activo;
+ document.getElementById('userForm').scrollIntoView({behavior:'smooth'});
+});
 // ===================== DIÁLOGOS =====================
 const dlg=$("#dlg");
 function abrir(html,onOk,txtOk="Guardar"){
