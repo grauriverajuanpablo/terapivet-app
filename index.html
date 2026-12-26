@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>TerapiVet · TerapiVet v3.4</title>
+<title>TerapiVet v3.4.6</title>
 <style>
 :root{--pri:#0f766e;--pri2:#14b8a6;--bg:#f4f7f6;--card:#fff;--txt:#1f2937;--mut:#6b7280;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--bd:#e5e7eb}
 *{box-sizing:border-box}
@@ -81,7 +81,7 @@ nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#
 </style>
 </head>
 <body>
-<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v3.4</small></header>
+<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v3.4.6</small></header>
 
 <section id="loginPanel" class="card" style="max-width:520px;margin:20px auto"><h3>Acceso TerapiVet</h3><form id="loginForm"><label>Correo</label><input type="email" id="loginEmail" required autocomplete="username"><label>Contraseña</label><input type="password" id="loginPass" required autocomplete="current-password"><button>Iniciar sesión</button></form><p id="loginError" class="msg err" aria-live="polite"></p></section><div id="sessionBar" class="demo" hidden><span id="sessionName"></span> · <button id="logoutBtn" type="button" class="sm sec">Cerrar sesión</button></div><div id="cloudStatus" class="demo" aria-live="polite">Esperando inicio de sesión</div><main id="app" hidden></main>
 
@@ -220,7 +220,12 @@ window.firebaseGuardar=async (antes,despues)=>{
    prev.delete(String(item.id));
   }
   // Eliminar documentos retirados del estado local (solo colecciones autorizadas)
-  if(['gastos','sesiones','pacientes'].includes(k)) for(const id of prev.keys()){batch.delete(doc(firestore,nombreColeccion(k),id));cambios++;}
+  if(['gastos','sesiones','pacientes','packs','pagos','tutores'].includes(k)) for(const id of prev.keys()){
+    batch.delete(doc(firestore,nombreColeccion(k),id));cambios++;
+    // La ficha clínica solo la puede borrar la terapeuta (reglas de Firestore)
+    if(currentRole==='terapeuta'&&k==='pacientes'){batch.delete(doc(firestore,'tv3_clinica',id));cambios++;}
+    if(currentRole==='terapeuta'&&k==='sesiones'){batch.delete(doc(firestore,'tv3_clinica','s'+id));cambios++;}
+  }
  }
  if(JSON.stringify(antes.config)!==JSON.stringify(despues.config)){
   batch.set(doc(firestore,'tv3_config','principal'),despues.config);cambios++;
@@ -459,6 +464,7 @@ function vPacientes(){
    <div class="actions"><button type="button" class="sm" data-a="ficha" data-id="${p.id}">Ficha clínica</button><button type="button" class="sm sec" data-a="editarPaciente" data-id="${p.id}">✏️ Editar</button>
    <button type="button" class="sm sec" data-a="eliminarCitasPaciente" data-id="${p.id}">🧹 Eliminar citas pendientes</button>
    <button type="button" class="sm bad" data-a="eliminarPaciente" data-id="${p.id}">🗑 Eliminar paciente</button>
+   <button type="button" class="sm bad" data-a="eliminarPacienteCompleto" data-id="${p.id}">⚠️ Eliminar paciente completo</button>
    ${!pk?`<button type="button" class="sm sec" data-a="venderPack" data-id="${p.id}">Vender pack</button>`:""}</div></div>`;}).join("")}`;
 }
 let modoAgenda='lista', mesAgenda=new Date(HOY.getFullYear(),HOY.getMonth(),1),diaAgenda=d(0);
@@ -643,11 +649,31 @@ const ACC = {
  eliminarPaciente(i){
   const p=DB.pacientes.find(x=>x.id===i);if(!p)return;
   const relacionados=DB.sesiones.some(x=>x.paciente===i)||DB.packs.some(x=>x.paciente===i)||DB.pagos.some(x=>x.paciente===i);
-  if(relacionados){toast('No se puede eliminar: quedan citas, packs o pagos asociados. Las sesiones realizadas y los movimientos financieros se conservan.');return;}
+  if(relacionados){toast('Tiene citas, packs o pagos asociados. Si es un registro de prueba, usa «Eliminar paciente completo».');return;}
   if(!confirm(`¿Eliminar definitivamente al paciente ${p.nombre}? No se puede deshacer.`))return;
   DB.pacientes=DB.pacientes.filter(x=>x.id!==i);
   // El tutor se conserva por si es compartido con otros pacientes.
   render();toast('Paciente eliminado.');
+ },
+ eliminarPacienteCompleto(i){
+  const p=DB.pacientes.find(x=>x.id===i);if(!p)return;
+  if(!['administrador','terapeuta'].includes(userRole)){toast('Solo administrador o terapeuta pueden hacer esta eliminación.');return;}
+  const pagos=DB.pagos.filter(x=>x.paciente===i);
+  const separados=pagos.filter(x=>x.separacion);
+  if(separados.length){toast(`No se puede: ${separados.length} pago(s) ya están incluidos en una separación semanal. Eliminarlos descuadraría Finanzas.`);return;}
+  const sesiones=DB.sesiones.filter(x=>x.paciente===i), packs=DB.packs.filter(x=>x.paciente===i);
+  const total=pagos.reduce((a,x)=>a+x.monto,0);
+  const escrito=prompt(`ELIMINACIÓN COMPLETA de ${p.nombre}\n\nSe borrarán:\n· ${sesiones.length} cita(s) o sesión(es)\n· ${packs.length} pack(s)\n· ${pagos.length} pago(s) por ${clp(total)}\n· Ficha clínica y paciente\n\nNo se puede deshacer. Úsalo solo para datos de prueba o errores.\nPara confirmar, escribe el nombre del paciente: ${p.nombre}`);
+  if(escrito===null)return;
+  if(escrito.trim().toLowerCase()!==String(p.nombre).trim().toLowerCase()){toast('El nombre no coincide. No se eliminó nada.');return;}
+  const tutorId=p.tutor;
+  DB.sesiones=DB.sesiones.filter(x=>x.paciente!==i);
+  DB.packs=DB.packs.filter(x=>x.paciente!==i);
+  DB.pagos=DB.pagos.filter(x=>x.paciente!==i);
+  DB.pacientes=DB.pacientes.filter(x=>x.id!==i);
+  // El tutor se elimina solo si no tiene otros pacientes
+  if(!DB.pacientes.some(x=>x.tutor===tutorId))DB.tutores=DB.tutores.filter(x=>x.id!==tutorId);
+  render();toast(`${p.nombre} eliminado por completo. Revisa que la franja diga "Cambios guardados en Firebase".`);
  },
  agendaLista(){modoAgenda='lista';render();},agendaCalendario(){modoAgenda='calendario';render();},
  mesAnterior(){mesAgenda=new Date(mesAgenda.getFullYear(),mesAgenda.getMonth()-1,1);render();},
