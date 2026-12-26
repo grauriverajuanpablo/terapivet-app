@@ -71,6 +71,13 @@ td.r,th.r{text-align:right}
 nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#0b1414}.fondo div{background:#0b1414}button.sec{background:#1d3a37;color:#5eead4}}
 [hidden]{display:none!important}
 .calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:14px;text-align:center}.calgrid>b{font-size:12px}.caldia{min-height:56px;background:var(--bg);color:var(--txt);border:1px solid var(--bd);padding:4px 1px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px}.caldia small{font-size:10px;color:var(--pri)}.caldia.seleccionado{border:2px solid var(--pri);background:#d5f5ee}.caldia:focus-visible{outline:3px solid var(--pri2)}
+
+/* Vista rapida del calendario: hover en PC, seleccion de dia en movil */
+.caldia{position:relative;overflow:visible}
+.calpreview{display:none;position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);width:max-content;min-width:185px;max-width:min(290px,80vw);max-height:260px;overflow-y:auto;text-align:left;background:var(--card);color:var(--txt);border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 25px #0003;padding:10px;z-index:30;pointer-events:none;font-size:12px;white-space:normal}
+.calpreview b{display:block;margin-bottom:5px}.calpreview div{padding:4px 0;border-top:1px solid var(--bd)}
+@media(hover:hover) and (pointer:fine){.caldia:hover .calpreview,.caldia:focus-visible .calpreview{display:block}}
+@media(max-width:650px){.calpreview{display:none!important}}
 </style>
 </head>
 <body>
@@ -466,7 +473,7 @@ function vAgenda(){
  for(let i=0;i<offset;i++)html+='<span></span>';
  for(let n=1;n<=diasMes;n++){
   const f=iso(new Date(y,m,n)),ses=DB.sesiones.filter(s=>s.fecha===f);
-  html+=`<button type="button" data-fecha="${f}" class="caldia ${f===diaAgenda?'seleccionado':''}"><strong>${n}</strong>${ses.length?`<small>${ses.length} cita${ses.length>1?'s':''}</small>`:''}</button>`;
+  html+=`<button type="button" data-fecha="${f}" class="caldia ${f===diaAgenda?'seleccionado':''}"><strong>${n}</strong>${ses.length?`<small>${ses.length} cita${ses.length>1?'s':''}</small><span class="calpreview" aria-hidden="true"><b>${esc(fmt(f))} · ${ses.length} cita${ses.length>1?'s':''}</b>${ses.slice().sort((a,b)=>a.hora.localeCompare(b.hora)).map(s=>`<div>${esc(s.hora)} · ${esc(pac(s.paciente)?.nombre||'Paciente')} · ${esc(s.estado)} · ${esc(s.lugar||'')}</div>`).join('')}</span>`:''}</button>`;
  }
  html+='</div></div>';
  const sesiones=DB.sesiones.filter(s=>s.fecha===diaAgenda).sort((a,b)=>a.hora.localeCompare(b.hora));
