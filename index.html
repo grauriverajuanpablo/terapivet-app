@@ -219,8 +219,8 @@ window.firebaseGuardar=async (antes,despues)=>{
    }
    prev.delete(String(item.id));
   }
-  // Eliminación de gastos solamente (con regla explícita)
-  if(k==='gastos') for(const id of prev.keys()){batch.delete(doc(firestore,nombreColeccion(k),id));cambios++;}
+  // Eliminar documentos retirados del estado local (solo colecciones autorizadas)
+  if(['gastos','sesiones','pacientes'].includes(k)) for(const id of prev.keys()){batch.delete(doc(firestore,nombreColeccion(k),id));cambios++;}
  }
  if(JSON.stringify(antes.config)!==JSON.stringify(despues.config)){
   batch.set(doc(firestore,'tv3_config','principal'),despues.config);cambios++;
@@ -429,6 +429,7 @@ function sesionCard(s, conPaciente=true){
      <button type="button" class="sm sec" data-a="whatsapp" data-id="${s.id}">💬 WhatsApp</button>
      <button type="button" class="sm sec" data-a="calendario" data-id="${s.id}">📅 Agregar al calendario</button>
    </div>`:""}
+   <div class="actions"><button type="button" class="sm sec" data-a="editarSesion" data-id="${s.id}">✏️ Editar cita</button><button type="button" class="sm bad" data-a="eliminarSesion" data-id="${s.id}">🗑 Eliminar cita</button></div>
    ${conPaciente?`<div class="actions"><button type="button" class="sm sec" data-a="ficha" data-id="${p.id}">Ver ficha</button></div>`:""}
   </div>`;
 }
@@ -456,6 +457,8 @@ function vPacientes(){
    ${pk?`<div class="bar"><i style="width:${Math.min(100,i.usadas/pk.sesiones*100)}%"></i></div>`:""}
    ${!sinDatosClinicos()?`<div class="mut">${esc(p.diagnostico||"")}</div>`:""}
    <div class="actions"><button type="button" class="sm" data-a="ficha" data-id="${p.id}">Ficha clínica</button><button type="button" class="sm sec" data-a="editarPaciente" data-id="${p.id}">✏️ Editar</button>
+   <button type="button" class="sm sec" data-a="eliminarCitasPaciente" data-id="${p.id}">🧹 Eliminar citas pendientes</button>
+   <button type="button" class="sm bad" data-a="eliminarPaciente" data-id="${p.id}">🗑 Eliminar paciente</button>
    ${!pk?`<button type="button" class="sm sec" data-a="venderPack" data-id="${p.id}">Vender pack</button>`:""}</div></div>`;}).join("")}`;
 }
 let modoAgenda='lista', mesAgenda=new Date(HOY.getFullYear(),HOY.getMonth(),1),diaAgenda=d(0);
@@ -606,6 +609,46 @@ const optLug = () => Object.entries(LUGARES).map(([k,l])=>`<option value="${k}">
 const montoOK = v => {const m=Math.round(Number(String(v).replace(/[.\s$]/g,"").replace(",","."))); return Number.isFinite(m)&&m>0&&m<=100000000?m:null;};
 
 const ACC = {
+ editarSesion(i){
+  const ses=DB.sesiones.find(x=>x.id===i);if(!ses)return;
+  if(!['agendada','confirmada'].includes(ses.estado)){toast('Solo se pueden modificar citas pendientes.');return;}
+  abrir(`<h2>Editar cita · ${esc(pac(ses.paciente).nombre)}</h2>
+    <label>Fecha</label><input type="date" name="fecha" value="${ses.fecha}" required>
+    <label>Hora</label><input type="time" name="hora" value="${ses.hora}" required>
+    <label>Lugar</label><select name="lugar">${Object.entries(LUGARES).map(([k,l])=>`<option value="${k}" ${ses.lugar===k?'selected':''}>${esc(l.nombre)}</option>`).join('')}</select>
+    <p class="mut">La modalidad Pack / Sesión suelta no cambia. Si necesitas cambiarla, elimina la cita pendiente y agenda otra.</p>`,f=>{
+      if(!f.fecha||!f.hora)return 'Completa fecha y hora.';
+      const choque=DB.sesiones.find(x=>x.id!==ses.id&&x.fecha===f.fecha&&x.hora===f.hora&&['agendada','confirmada'].includes(x.estado));
+      if(choque)return 'Ya existe otra cita a esa fecha y hora.';
+      ses.fecha=f.fecha;ses.hora=f.hora;ses.lugar=f.lugar;
+      if(!ses.pack)ses.precio=precioSesion(f.lugar);
+      toast('Cita modificada. Si la agregaste a Google o Apple Calendar, actualízala también.');
+    },'Guardar cambios');
+ },
+ eliminarSesion(i){
+  const ses=DB.sesiones.find(x=>x.id===i);if(!ses)return;
+  if(!['agendada','confirmada'].includes(ses.estado)){toast('No se pueden eliminar sesiones realizadas o con historial.');return;}
+  if(!confirm(`¿Eliminar la cita de ${pac(ses.paciente).nombre} del ${ses.fecha} a las ${ses.hora}? Esta acción no se puede deshacer.`))return;
+  DB.sesiones=DB.sesiones.filter(x=>x.id!==i);render();toast('Cita eliminada. Revisa también el calendario externo si la habías agregado.');
+ },
+ eliminarCitasPaciente(i){
+  const p=DB.pacientes.find(x=>x.id===i);if(!p)return;
+  const citas=DB.sesiones.filter(x=>x.paciente===i&&['agendada','confirmada'].includes(x.estado));
+  const historicas=DB.sesiones.filter(x=>x.paciente===i&&!['agendada','confirmada'].includes(x.estado));
+  if(!citas.length){toast('Este paciente no tiene citas pendientes para eliminar.');return;}
+  if(!confirm(`¿Eliminar ${citas.length} cita(s) pendiente(s) de ${p.nombre}? ${historicas.length?`Se conservarán ${historicas.length} sesiones con historial.`:''} Esta acción no se puede deshacer.`))return;
+  const ids=new Set(citas.map(x=>x.id));DB.sesiones=DB.sesiones.filter(x=>!ids.has(x.id));
+  render();toast(`${citas.length} cita(s) eliminada(s). Comprueba el guardado en Firebase.`);
+ },
+ eliminarPaciente(i){
+  const p=DB.pacientes.find(x=>x.id===i);if(!p)return;
+  const relacionados=DB.sesiones.some(x=>x.paciente===i)||DB.packs.some(x=>x.paciente===i)||DB.pagos.some(x=>x.paciente===i);
+  if(relacionados){toast('No se puede eliminar: quedan citas, packs o pagos asociados. Las sesiones realizadas y los movimientos financieros se conservan.');return;}
+  if(!confirm(`¿Eliminar definitivamente al paciente ${p.nombre}? No se puede deshacer.`))return;
+  DB.pacientes=DB.pacientes.filter(x=>x.id!==i);
+  // El tutor se conserva por si es compartido con otros pacientes.
+  render();toast('Paciente eliminado.');
+ },
  agendaLista(){modoAgenda='lista';render();},agendaCalendario(){modoAgenda='calendario';render();},
  mesAnterior(){mesAgenda=new Date(mesAgenda.getFullYear(),mesAgenda.getMonth()-1,1);render();},
  mesSiguiente(){mesAgenda=new Date(mesAgenda.getFullYear(),mesAgenda.getMonth()+1,1);render();},
