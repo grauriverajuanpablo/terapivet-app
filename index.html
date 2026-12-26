@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>TerapiVet · TerapiVet v3.4.1</title>
+<title>TerapiVet · TerapiVet v3.4</title>
 <style>
 :root{--pri:#0f766e;--pri2:#14b8a6;--bg:#f4f7f6;--card:#fff;--txt:#1f2937;--mut:#6b7280;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--bd:#e5e7eb}
 *{box-sizing:border-box}
@@ -70,11 +70,11 @@ td.r,th.r{text-align:right}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1414;--card:#132222;--txt:#e5e7eb;--mut:#9ca3af;--bd:#244040}
 nav{background:#132222}input,select,textarea{background:#0b1414}.ev{background:#0b1414}.fondo div{background:#0b1414}button.sec{background:#1d3a37;color:#5eead4}}
 [hidden]{display:none!important}
-.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px;text-align:center}.calday{min-height:65px;padding:3px 1px;background:var(--bg);color:var(--txt);border:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;overflow:hidden;gap:2px}.calday small{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pri)}.calday.selected{border:2px solid var(--pri)}@media(max-width:420px){.calday{min-height:52px}.calday small{font-size:9px}}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:14px;text-align:center}.calgrid>b{font-size:12px}.caldia{min-height:56px;background:var(--bg);color:var(--txt);border:1px solid var(--bd);padding:4px 1px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px}.caldia small{font-size:10px;color:var(--pri)}.caldia.seleccionado{border:2px solid var(--pri);background:#d5f5ee}.caldia:focus-visible{outline:3px solid var(--pri2)}
 </style>
 </head>
 <body>
-<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v3.4.1</small></header>
+<header><h1>🐾 TerapiVet</h1><small>Gestión de pacientes · Fisioterapia animal · v3.4</small></header>
 
 <section id="loginPanel" class="card" style="max-width:520px;margin:20px auto"><h3>Acceso TerapiVet</h3><form id="loginForm"><label>Correo</label><input type="email" id="loginEmail" required autocomplete="username"><label>Contraseña</label><input type="password" id="loginPass" required autocomplete="current-password"><button>Iniciar sesión</button></form><p id="loginError" class="msg err" aria-live="polite"></p></section><div id="sessionBar" class="demo" hidden><span id="sessionName"></span> · <button id="logoutBtn" type="button" class="sm sec">Cerrar sesión</button></div><div id="cloudStatus" class="demo" aria-live="polite">Esperando inicio de sesión</div><main id="app" hidden></main>
 
@@ -141,7 +141,8 @@ function aplicarActualizacion(){
  const nuevas={};
  for(const k of COLECCIONES) nuevas[k]=realtimeCache.get(k).map(x=>({...x}));
  const configDocs=realtimeCache.get('config');
- const cc=configDocs.find(x=>x.__docId==='principal')||{};nuevas.config={distrib:cc.distrib||DEFAULT_CONFIG,tarifas:cc.tarifas||DEFAULT_TARIFAS,historialTarifas:cc.historialTarifas||[]};
+ const configCloud=configDocs.find(x=>x.__docId==='principal')||{};
+ nuevas.config={distrib:configCloud.distrib||DEFAULT_CONFIG,tarifas:configCloud.tarifas||DEFAULT_TARIFAS,historialTarifas:configCloud.historialTarifas||[]};
  if(userRole==='terapeuta'){
   const mapa=new Map(realtimeCache.get('clinica').map(x=>[x.__docId,x]));
   nuevas.pacientes.forEach(p=>{const c=mapa.get(String(p.id))||{};p.diagnostico=c.diagnostico||'';p.plan=c.plan||'';});
@@ -225,7 +226,7 @@ $auth('logoutBtn').addEventListener('click',()=>signOut(auth));
 onAuthStateChanged(auth,async user=>{
  ready=false; limpiarListeners();
  $auth('loginPanel').hidden=!!user; $auth('app').hidden=!user; $auth('nav').hidden=!user;$auth('sessionBar').hidden=!user;
- if(!user){userRole='';userActive=false;document.getElementById('adminNav').hidden=true;COLECCIONES.forEach(k=>DB[k]=[]);DB.config={distrib:DEFAULT_CONFIG};currentRole='';$auth('cloudStatus').textContent='Ingresa con tu cuenta autorizada';return;}
+ if(!user){userRole='';userActive=false;document.getElementById('adminNav').hidden=true;COLECCIONES.forEach(k=>DB[k]=[]);DB.config={distrib:DEFAULT_CONFIG,tarifas:DEFAULT_TARIFAS,historialTarifas:[]};currentRole='';$auth('cloudStatus').textContent='Ingresa con tu cuenta autorizada';return;}
  $auth('sessionName').textContent=user.email;
  $auth('cloudStatus').textContent='Cargando datos de Firebase…';
  try{
@@ -259,10 +260,14 @@ const PACKS = [ // Solo domicilio radio urbano La Serena
   {ses:8,  precio:295200},
   {ses:12, precio:418200}
 ];
-const precioSesion=k=>Number(DB.config.tarifas?.[k]??LUGARES[k].precio);
-const precioPack=n=>Number(DB.config.tarifas?.['pack'+n]??PACKS.find(p=>p.ses===n).precio);
-const opcionesPack=()=>PACKS.map(p=>`<option value="${p.ses}">${p.ses} sesiones · ${clp(precioPack(p.ses))}</option>`).join('');
-function altaPack(pid,n,m,medio,docu){const pk={id:id(),paciente:pid,sesiones:n,precio:m,inicio:d(0),estado:'Activo'};DB.packs.push(pk);DB.pagos.push({id:id(),paciente:pid,pack:pk.id,fecha:d(0),monto:m,medio,doc:docu,separacion:null});}
+function precioSesion(k){return Number(DB.config.tarifas?.[k]??LUGARES[k].precio);}
+function precioPack(n){return Number(DB.config.tarifas?.['pack'+n]??PACKS.find(x=>x.ses===n)?.precio??0);}
+const packOpciones=()=>PACKS.map(p=>`<option value="${p.ses}">${p.ses} sesiones · ${clp(precioPack(p.ses))}</option>`).join('');
+function registrarPack(pid,n,monto,medio,docu){
+ const pk={id:id(),paciente:pid,sesiones:n,precio:monto,inicio:d(0),estado:'Activo'};
+ DB.packs.push(pk);
+ DB.pagos.push({id:id(),paciente:pid,pack:pk.id,fecha:d(0),monto,medio,doc:docu,separacion:null});
+}
 const REGLAS = {maxDiasEntreSesiones:14, diasSinUsoCierre:60, avisoCierreDias:45, duracionMin:60};
 const CAT_GASTO = ["Equipos","Insumos","Transporte","Capacitación","Marketing","Arriendo","Otro"];
 const CUENTAS = ["Cuenta corriente","Cuenta de ahorro","Cuenta vista","Efectivo"];
@@ -443,27 +448,29 @@ function vPacientes(){
    ${pk?`<span class="tag t-info">Pack ${i.usadas}/${pk.sesiones}</span>`:`<span class="tag t-gray">Sin pack</span>`}</div>
    ${pk?`<div class="bar"><i style="width:${Math.min(100,i.usadas/pk.sesiones*100)}%"></i></div>`:""}
    ${!sinDatosClinicos()?`<div class="mut">${esc(p.diagnostico||"")}</div>`:""}
-   <div class="actions"><button type="button" class="sm" data-a="ficha" data-id="${p.id}">Ficha clínica</button><button type="button" class="sm sec" data-a="editarPaciente" data-id="${p.id}">✏️ Editar / Pack</button>
+   <div class="actions"><button type="button" class="sm" data-a="ficha" data-id="${p.id}">Ficha clínica</button><button type="button" class="sm sec" data-a="editarPaciente" data-id="${p.id}">✏️ Editar</button>
    ${!pk?`<button type="button" class="sm sec" data-a="venderPack" data-id="${p.id}">Vender pack</button>`:""}</div></div>`;}).join("")}`;
 }
-let agendaVista='lista',agendaMes=new Date(HOY.getFullYear(),HOY.getMonth(),1),agendaDia=d(0);
+let modoAgenda='lista', mesAgenda=new Date(HOY.getFullYear(),HOY.getMonth(),1),diaAgenda=d(0);
 function vAgenda(){
- let h=`<div class="actions"><button data-a="agendar">+ Agendar sesión</button><button class="sec" data-a="verLista">📋 Lista</button><button class="sec" data-a="verCalendario">📅 Calendario</button></div>`;
- if(agendaVista==='lista'){
+ let html=`<div class="actions"><button type="button" data-a="agendar">+ Agendar sesión</button><button type="button" class="${modoAgenda==='lista'?'':'sec'}" data-a="agendaLista">📋 Lista</button><button type="button" class="${modoAgenda==='calendario'?'':'sec'}" data-a="agendaCalendario">📅 Calendario</button></div>`;
+ if(modoAgenda==='lista'){
   const fechas=[...new Set(DB.sesiones.map(s=>s.fecha))].sort();
-  return h+(fechas.length?fechas.map(f=>`<h2 class="sub">${fmt(f)}</h2>`+DB.sesiones.filter(s=>s.fecha===f).sort((a,b)=>a.hora.localeCompare(b.hora)).map(s=>sesionCard(s,false)).join('')).join(''):'<div class="card">Sin sesiones.</div>');
+  if(!fechas.length)return html+'<div class="card mut">Sin sesiones.</div>';
+  for(const f of fechas){html+=`<h2 class="sub">${fmt(f)}</h2>`+DB.sesiones.filter(s=>s.fecha===f).sort((a,b)=>a.hora.localeCompare(b.hora)).map(s=>sesionCard(s,false)).join('');}
+  return html;
  }
- const y=agendaMes.getFullYear(),m=agendaMes.getMonth(),days=new Date(y,m+1,0).getDate(),off=(new Date(y,m,1).getDay()+6)%7;
- h+=`<div class="card"><div class="row"><button class="sec" data-a="mesPrev">◀</button><b>${agendaMes.toLocaleDateString('es-CL',{month:'long',year:'numeric'})}</b><button class="sec" data-a="mesNext">▶</button></div><div class="calgrid">${['L','M','M','J','V','S','D'].map(x=>`<b>${x}</b>`).join('')}`;
- for(let i=0;i<off;i++)h+='<span></span>';
- for(let n=1;n<=days;n++){
-  const f=iso(new Date(y,m,n)),ses=DB.sesiones.filter(s=>s.fecha===f).sort((a,b)=>a.hora.localeCompare(b.hora));
-  const tooltip=ses.map(s=>`${s.hora} · ${pac(s.paciente)?.nombre||''} · ${LUGARES[s.lugar]?.nombre||''} · ${s.estado}`).join('\n');
-  h+=`<button type="button" class="calday ${f===agendaDia?'selected':''}" data-fecha="${f}" title="${esc(tooltip)}"><b>${n}</b>${ses.slice(0,2).map(s=>`<small>${esc(s.hora)} ${esc(pac(s.paciente)?.nombre||'')}</small>`).join('')}${ses.length>2?`<small>+${ses.length-2} más</small>`:''}</button>`;
+ const y=mesAgenda.getFullYear(),m=mesAgenda.getMonth(),inicio=new Date(y,m,1).getDay(),diasMes=new Date(y,m+1,0).getDate();
+ const offset=(inicio+6)%7;
+ html+=`<div class="card"><div class="row"><button class="sec" data-a="mesAnterior">◀</button><h3>${mesAgenda.toLocaleDateString('es-CL',{month:'long',year:'numeric'})}</h3><button class="sec" data-a="mesSiguiente">▶</button></div><div class="calgrid">${['L','M','M','J','V','S','D'].map(x=>`<b>${x}</b>`).join('')}`;
+ for(let i=0;i<offset;i++)html+='<span></span>';
+ for(let n=1;n<=diasMes;n++){
+  const f=iso(new Date(y,m,n)),ses=DB.sesiones.filter(s=>s.fecha===f);
+  html+=`<button type="button" data-fecha="${f}" class="caldia ${f===diaAgenda?'seleccionado':''}"><strong>${n}</strong>${ses.length?`<small>${ses.length} cita${ses.length>1?'s':''}</small>`:''}</button>`;
  }
- h+='</div><p class="mut">PC: pasa el mouse sobre un día. iPhone: toca la fecha para ver las citas.</p></div>';
- const ses=DB.sesiones.filter(s=>s.fecha===agendaDia).sort((a,b)=>a.hora.localeCompare(b.hora));
- return h+`<h2 class="sub">${fmt(agendaDia)}</h2>`+(ses.length?ses.map(s=>sesionCard(s,false)).join(''):'<div class="card mut">Sin citas ese día.</div>');
+ html+='</div></div>';
+ const sesiones=DB.sesiones.filter(s=>s.fecha===diaAgenda).sort((a,b)=>a.hora.localeCompare(b.hora));
+ return html+`<h2 class="sub">${fmt(diaAgenda)}</h2>`+(sesiones.length?sesiones.map(s=>sesionCard(s,false)).join(''):'<div class="card mut">Sin sesiones para este día.</div>');
 }
 function vPagos(){
   const deudas=[];
@@ -511,7 +518,7 @@ function vFinanzas(){
     <div class="mut">${esc(s.cuenta)}${s.nota?" · "+esc(s.nota):""}</div>
     <div class="mut">${s.detalle.map(x=>`${esc(x.k)} ${x.pct}%: ${clp(x.monto)}`).join(" · ")}</div></div>`).join(""):`<div class="mut">Aún no hay separaciones.</div>`}</div>
 
-  <div class="card"><div class="row"><h3>Tarifas vigentes</h3><button class="sec sm" data-a="tarifas">⚙ Editar tarifas</button></div><table>
+  <div class="card"><div class="row"><h3>Tarifas vigentes</h3><button type="button" class="sm sec" data-a="tarifas">⚙ Administrar tarifas</button></div><table>
    ${Object.values(LUGARES).map(l=>`<tr><td>Sesión · ${l.nombre}</td><td class="r">${clp(precioSesion(Object.keys(LUGARES).find(k=>LUGARES[k]===l)))}</td></tr>`).join("")}
    ${PACKS.map(p=>`<tr><td>Pack ${p.ses} sesiones a domicilio La Serena</td><td class="r">${clp(precioPack(p.ses))}</td></tr>`).join("")}</table></div>`;
 }
@@ -588,71 +595,107 @@ function abrir(html,onOk,txtOk="Guardar"){
   dlg.showModal();
 }
 const optPac = () => DB.pacientes.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(tutorDe(p).nombre)})</option>`).join("");
-const optLug = () => Object.entries(LUGARES).map(([k,l])=>`<option value="${k}">${l.nombre} · ${clp(precioSesion(Object.keys(LUGARES).find(k=>LUGARES[k]===l)))}</option>`).join("");
+const optLug = () => Object.entries(LUGARES).map(([k,l])=>`<option value="${k}">${l.nombre} · ${clp(precioSesion(k))}</option>`).join("");
 const montoOK = v => {const m=Math.round(Number(String(v).replace(/[.\s$]/g,"").replace(",","."))); return Number.isFinite(m)&&m>0&&m<=100000000?m:null;};
 
 const ACC = {
- verLista(){agendaVista='lista';render();},verCalendario(){agendaVista='calendario';render();},
- mesPrev(){agendaMes=new Date(agendaMes.getFullYear(),agendaMes.getMonth()-1,1);render();},mesNext(){agendaMes=new Date(agendaMes.getFullYear(),agendaMes.getMonth()+1,1);render();},
- tarifas(){if(!['administrador','terapeuta'].includes(userRole))return;
- const items=[...Object.entries(LUGARES).map(([k,l])=>({k,n:l.nombre})),...PACKS.map(p=>({k:'pack'+p.ses,n:'Pack '+p.ses}))];
- abrir(`<h2>Administrar tarifas</h2>${items.map((x,j)=>`<label>${esc(x.n)}</label><input type="number" name="t${j}" min="1" value="${DB.config.tarifas?.[x.k]??DEFAULT_TARIFAS[x.k]}">`).join('')}<label>Motivo</label><input name="motivo">`,f=>{
-  if(!f.motivo.trim())return 'Indica el motivo.';
-  const tarifas={...DEFAULT_TARIFAS,...DB.config.tarifas},cambios=[];
-  for(let j=0;j<items.length;j++){const k=items[j].k,v=montoOK(f['t'+j]);if(!v)return 'Precio inválido.';if(v!==tarifas[k]){cambios.push({concepto:k,anterior:tarifas[k],nuevo:v});tarifas[k]=v;}}
-  if(!cambios.length)return 'No hay cambios.';
-  DB.config.tarifas=tarifas;DB.config.historialTarifas=[...(DB.config.historialTarifas||[]),{fecha:new Date().toISOString(),usuario:auth.currentUser?.email||'',motivo:f.motivo,cambios}];toast('Tarifas guardadas');
- });
- },
- nuevoPaciente(){
-  abrir(`<h2>Nuevo paciente</h2>
-   <label for="n1">Nombre del paciente</label><input id="n1" name="nombre">
-   <label for="n2">Especie</label><select id="n2" name="especie"><option>Perro</option><option>Gato</option><option>Otro</option></select>
-   <label for="n3">Raza</label><input id="n3" name="raza"><label for="n4">Edad</label><input id="n4" name="edad"><label for="n5">Peso</label><input id="n5" name="peso">
-   <label for="n6">Veterinario tratante</label><input id="n6" name="vet">
-   <label for="n7">Tutor</label><input id="n7" name="tutor"><label for="n8">Teléfono</label><input id="n8" name="fono" type="tel">
-   <label for="n9">Dirección</label><input id="n9" name="direccion">
-   ${!sinDatosClinicos()?`<label for="n10">Diagnóstico (evaluación inicial)</label><textarea id="n10" name="diagnostico"></textarea>`:""}
-   ${!sinDatosClinicos()?`<label for="n11">Plan de tratamiento</label><textarea id="n11" name="plan"></textarea>`:""}
-    <label>Modalidad inicial</label><select id="modalidadAlta" name="modalidad"><option value="sin">Sin pack</option><option value="con">Con pack</option></select>
-    <div id="altaPackFields" hidden><label>Pack</label><select name="packN" id="altaPackN">${opcionesPack()}</select><label>Precio acordado</label><input type="number" min="1" id="altaPackPrecio" name="packPrecio" value="${precioPack(4)}"><label>Medio</label><select name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select><label>Boleta</label><input name="boleta"></div>`, f=>{
-    if(!f.nombre.trim()||!f.tutor.trim()) return "Ingresa el nombre del paciente y del tutor.";
-    const precioAlta=f.modalidad==='con'?montoOK(f.packPrecio):null;if(f.modalidad==='con'&&!precioAlta)return "Precio de pack inválido.";
-     const t={id:id(),nombre:f.tutor.trim(),fono:f.fono,direccion:f.direccion}; DB.tutores.push(t);
-    const p={id:id(),tutor:t.id,nombre:f.nombre.trim(),especie:f.especie,raza:f.raza,edad:f.edad,peso:f.peso,vet:f.vet,diagnostico:f.diagnostico||"",plan:f.plan||""};DB.pacientes.push(p);if(f.modalidad==='con')altaPack(p.id,Number(f.packN),precioAlta,f.medio,f.boleta);
-    toast("Paciente registrado");
+ agendaLista(){modoAgenda='lista';render();},agendaCalendario(){modoAgenda='calendario';render();},
+ mesAnterior(){mesAgenda=new Date(mesAgenda.getFullYear(),mesAgenda.getMonth()-1,1);render();},
+ mesSiguiente(){mesAgenda=new Date(mesAgenda.getFullYear(),mesAgenda.getMonth()+1,1);render();},
+ tarifas(){
+  if(!['administrador','terapeuta'].includes(userRole))return;
+  const items=[...Object.entries(LUGARES).map(([k,v])=>({k,n:v.nombre})),...PACKS.map(p=>({k:'pack'+p.ses,n:'Pack '+p.ses+' sesiones'}))];
+  abrir(`<h2>Administrar tarifas</h2><p class="mut">Cambios solo para nuevas contrataciones. No modifican pagos históricos.</p>
+   ${items.map((x,j)=>`<label>${esc(x.n)}</label><input type="number" min="1" name="t${j}" value="${DB.config.tarifas?.[x.k]??DEFAULT_TARIFAS[x.k]}">`).join('')}
+   <label>Motivo del cambio</label><input name="motivo" required placeholder="Aumento anual / promoción">`,f=>{
+    if(!f.motivo.trim())return 'Indica el motivo.';
+    const cambios=[];const tarifas={...DEFAULT_TARIFAS,...DB.config.tarifas};
+    for(let j=0;j<items.length;j++){
+     const k=items[j].k,v=montoOK(f['t'+j]);if(!v)return 'Todos los precios deben ser positivos.';
+     if(tarifas[k]!==v){cambios.push({concepto:k,anterior:tarifas[k],nuevo:v});tarifas[k]=v;}
+    }
+    if(!cambios.length)return 'No hay cambios de tarifas.';
+    DB.config.tarifas=tarifas;
+    DB.config.historialTarifas=[...(DB.config.historialTarifas||[]),{fecha:new Date().toISOString(),usuario:auth.currentUser?.email||'',motivo:f.motivo.trim(),cambios}];
+    toast('Tarifas actualizadas');
   });
  },
- editarPaciente(i){
-  const p=pac(i),t=tutorDe(p),pk=packActivo(i);if(!p)return;
-  abrir(`<h2>Editar paciente</h2><label>Nombre</label><input name="nombre" value="${esc(p.nombre)}"><label>Especie</label><select name="especie">${['Perro','Gato','Otro'].map(x=>`<option ${x===p.especie?'selected':''}>${x}</option>`).join('')}</select><label>Raza</label><input name="raza" value="${esc(p.raza)}"><label>Edad</label><input name="edad" value="${esc(p.edad)}"><label>Peso</label><input name="peso" value="${esc(p.peso)}"><label>Veterinario</label><input name="vet" value="${esc(p.vet)}"><label>Tutor</label><input name="tutor" value="${esc(t.nombre)}"><label>Teléfono</label><input name="fono" value="${esc(t.fono)}"><label>Dirección</label><input name="direccion" value="${esc(t.direccion)}">${!sinDatosClinicos()?`<label>Diagnóstico</label><textarea name="diagnostico">${esc(p.diagnostico)}</textarea><label>Plan</label><textarea name="plan">${esc(p.plan)}</textarea>`:''}
-  <label>Modalidad</label><p class="mut">${pk?'Con pack activo: '+pk.sesiones+' sesiones, '+packInfo(pk).pendientes+' pendientes. No se modifica ni elimina el pack vigente.':'Sin pack activo'}</p>
-  ${!pk?`<select name="modalidad" id="editarModalidad"><option value="sin">Continuar sin pack</option><option value="con">Contratar pack ahora</option></select><div id="editarPackFields" hidden><label>Pack</label><select name="packN" id="editarPackN">${opcionesPack()}</select><label>Precio</label><input name="packPrecio" id="editarPackPrecio" type="number" min="1" value="${precioPack(4)}"><label>Medio</label><select name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select><label>Boleta</label><input name="boleta"></div>`:''}`,f=>{
-   if(!f.nombre.trim()||!f.tutor.trim())return 'Nombre y tutor obligatorios.';
-   const m=f.modalidad==='con'?montoOK(f.packPrecio):null;if(f.modalidad==='con'&&!m)return 'Precio inválido.';
-   for(const k of ['nombre','especie','raza','edad','peso','vet'])p[k]=f[k];t.nombre=f.tutor;t.fono=f.fono;t.direccion=f.direccion;
-   if(!sinDatosClinicos()){p.diagnostico=f.diagnostico;p.plan=f.plan;}
-   if(f.modalidad==='con'&&!packActivo(i))altaPack(i,Number(f.packN),m,f.medio,f.boleta);
-   toast('Paciente actualizado');
-  });
-  if(!pk){$('#editarModalidad').addEventListener('change',e=>$('#editarPackFields').hidden=e.target.value!=='con');$('#editarPackN').addEventListener('change',e=>$('#editarPackPrecio').value=precioPack(Number(e.target.value)));}
- },
+  nuevoPaciente(){
+   abrir(`<h2>Nuevo paciente</h2>
+    <label>Nombre del paciente</label><input name="nombre" required>
+    <label>Especie</label><select name="especie"><option>Perro</option><option>Gato</option><option>Otro</option></select>
+    <label>Raza</label><input name="raza"><label>Edad</label><input name="edad"><label>Peso</label><input name="peso">
+    <label>Veterinario tratante</label><input name="vet">
+    <label>Tutor</label><input name="tutor" required><label>Teléfono</label><input name="fono" type="tel">
+    <label>Dirección</label><input name="direccion">
+    ${!sinDatosClinicos()?'<label>Diagnóstico</label><textarea name="diagnostico"></textarea><label>Plan de tratamiento</label><textarea name="plan"></textarea>':''}
+    <label>Modalidad inicial</label><select id="modoInicial" name="modo"><option value="sin">Sin pack</option><option value="con">Con pack</option></select>
+    <div id="camposPack" hidden><label>Pack contratado</label><select id="packInicial" name="packSes">${packOpciones()}</select>
+    <label>Precio acordado (CLP)</label><input id="precioInicial" name="precioPack" type="number" min="1" value="${precioPack(4)}">
+    <label>Medio de pago</label><select name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select>
+    <label>N° de boleta</label><input name="doc"></div>`,f=>{
+     if(!f.nombre.trim()||!f.tutor.trim())return 'Ingresa paciente y tutor.';
+     const monto=f.modo==='con'?montoOK(f.precioPack):null;
+     if(f.modo==='con'&&!monto)return 'Ingresa un precio válido para el pack.';
+     const t={id:id(),nombre:f.tutor.trim(),fono:f.fono,direccion:f.direccion};DB.tutores.push(t);
+     const p={id:id(),tutor:t.id,nombre:f.nombre.trim(),especie:f.especie,raza:f.raza,edad:f.edad,peso:f.peso,vet:f.vet,diagnostico:f.diagnostico||'',plan:f.plan||''};DB.pacientes.push(p);
+     if(f.modo==='con')registrarPack(p.id,Number(f.packSes),monto,f.medio,f.doc);
+     toast('Paciente registrado');
+   });
+   $('#modoInicial').addEventListener('change',e=>$('#camposPack').hidden=e.target.value!=='con');
+   $('#packInicial').addEventListener('change',e=>$('#precioInicial').value=precioPack(Number(e.target.value)));
+  },
+  editarPaciente(i){
+   const p=pac(i),t=tutorDe(p);if(!p)return;
+   abrir(`<h2>Editar paciente · ${esc(p.nombre)}</h2>
+    <label>Nombre</label><input name="nombre" value="${esc(p.nombre)}" required>
+    <label>Especie</label><select name="especie">${['Perro','Gato','Otro'].map(x=>`<option ${x===p.especie?'selected':''}>${x}</option>`).join('')}</select>
+    <label>Raza</label><input name="raza" value="${esc(p.raza)}"><label>Edad</label><input name="edad" value="${esc(p.edad)}">
+    <label>Peso</label><input name="peso" value="${esc(p.peso)}"><label>Veterinario</label><input name="vet" value="${esc(p.vet)}">
+    <label>Tutor</label><input name="tutor" value="${esc(t.nombre)}" required>
+    <label>Teléfono</label><input name="fono" value="${esc(t.fono)}"><label>Dirección</label><input name="direccion" value="${esc(t.direccion)}">
+    ${!sinDatosClinicos()?`<label>Diagnóstico</label><textarea name="diagnostico">${esc(p.diagnostico)}</textarea><label>Plan</label><textarea name="plan">${esc(p.plan)}</textarea>`:''}`,f=>{
+      if(!f.nombre.trim()||!f.tutor.trim())return 'Nombre y tutor obligatorios.';
+      for(const k of ['nombre','especie','raza','edad','peso','vet'])p[k]=f[k];
+      for(const k of ['nombre','fono','direccion'])t[k]=k==='nombre'?f.tutor:f[k];
+      if(!sinDatosClinicos()){p.diagnostico=f.diagnostico;p.plan=f.plan;}
+      toast('Paciente actualizado');
+   });
+  },
  agendar(){
   abrir(`<h2>Agendar sesión</h2><label for="a1">Paciente</label><select id="a1" name="paciente">${optPac()}</select>
    <label for="a2">Fecha</label><input id="a2" type="date" name="fecha" value="${d(1)}">
    <label for="a3">Hora</label><input id="a3" type="time" name="hora" value="10:00">
    <label for="a4">Lugar</label><select id="a4" name="lugar">${optLug()}</select>
-   <p class="mut">Si el paciente tiene un pack activo, la sesión se asocia a él automáticamente.</p>`, f=>{
+   <label for="a5">Modalidad de esta sesión</label><select id="a5" name="modalidad"><option value="pack">Usar sesión del pack</option><option value="suelta">Sesión suelta (independiente del pack)</option></select>
+   <p class="mut" id="resumenPackAgenda" aria-live="polite"></p>
+   <label for="a6">Precio especial sesión suelta (opcional, CLP)</label><input id="a6" type="number" min="0" step="1" name="precioEspecial" placeholder="Vacío = tarifa vigente">
+   <p class="mut">Las sesiones sueltas no descuentan ni reservan cupos del pack.</p>`, f=>{
     if(!f.fecha||!f.hora) return "Ingresa fecha y hora.";
-    const pid=+f.paciente, pk=packActivo(pid);
+    const pid=+f.paciente, pkActivo=packActivo(pid), usarPack=f.modalidad==='pack';
+    if(usarPack&&!pkActivo) return "Este paciente no tiene un pack activo. Selecciona Sesión suelta.";
+    const pk=usarPack?pkActivo:null;
     if(pk){const futuras=DB.sesiones.filter(s=>s.pack===pk.id&&["agendada","confirmada"].includes(s.estado)).length;
-      if(packInfo(pk).pendientes-futuras<=0) return "El pack ya tiene todas sus sesiones restantes agendadas.";}
+      if(packInfo(pk).pendientes-futuras<=0) return "El pack ya tiene todas sus sesiones restantes agendadas. Selecciona Sesión suelta si corresponde.";}
+
     const choque=DB.sesiones.find(s=>s.fecha===f.fecha&&s.hora===f.hora&&["agendada","confirmada"].includes(s.estado));
     if(choque) return `Ya hay una sesión de ${pac(choque.paciente).nombre} a esa hora.`;
     const nueva={id:id(),paciente:pid,pack:pk?pk.id:null,fecha:f.fecha,hora:f.hora,lugar:f.lugar,estado:"agendada",evolucion:"",precio:pk?0:(montoOK(f.precioEspecial)||precioSesion(f.lugar))};
     DB.sesiones.push(nueva);
     toast(pk?"Sesión agendada (pack). Puedes agregarla al calendario.":"Sesión suelta agendada. Puedes agregarla al calendario.");
   });
+  const pacienteSel=document.getElementById('a1'), modalidadSel=document.getElementById('a5'), resumen=document.getElementById('resumenPackAgenda');
+  function actualizarModalidadAgenda(){
+    const pk=packActivo(+pacienteSel.value);
+    if(!pk){modalidadSel.value='suelta';modalidadSel.querySelector('option[value="pack"]').disabled=true;resumen.textContent='Sin pack activo. Se agendará como sesión suelta.';return;}
+    modalidadSel.querySelector('option[value="pack"]').disabled=false;
+    const futuras=DB.sesiones.filter(s=>s.pack===pk.id&&['agendada','confirmada'].includes(s.estado)).length;
+    const info=packInfo(pk), disponibles=Math.max(0,info.pendientes-futuras);
+    modalidadSel.value=disponibles>0?'pack':'suelta';
+    resumen.textContent=`Pack ${pk.sesiones}: ${info.usadas} realizadas, ${futuras} agendadas, ${disponibles} disponibles para agendar.`;
+  }
+  pacienteSel.addEventListener('change',actualizarModalidadAgenda);
+  actualizarModalidadAgenda();
  },
  confirmar(i){DB.sesiones.find(s=>s.id===i).estado="confirmada";toast("Sesión confirmada");render();},
  realizar(i){
@@ -744,17 +787,17 @@ const ACC = {
    <label>Packs</label>${pks.length?pks.map(k=>{const x=packInfo(k);return `<div class="ev">Pack ${k.sesiones} · ${k.estado} · ${x.usadas} realizadas, ${x.pendientes} pendientes · saldo ${clp(Math.max(0,x.saldo))}</div>`;}).join(""):`<div class="mut">Sin packs</div>`}
    <label>Evolución</label>${ses.length?ses.map(s=>`<div class="ev"><b>${fmt(s.fecha)}</b> <span class="tag ${ESTADOS[s.estado].c}">${ESTADOS[s.estado].t}</span><br>${esc(s.evolucion||"")}</div>`).join(""):`<div class="mut">Sin registros</div>`}`);
  },
- venderPack(i){
-  abrir(`<h2>Vender pack · ${esc(pac(i).nombre)}</h2><p class="mut">Packs a domicilio, radio urbano La Serena. Se pagan al contratar.</p>
-   <label for="v1">Pack</label><select id="v1" name="k">${PACKS.map((p,j)=>`<option value="${j}">${p.ses} sesiones · ${clp(precioPack(p.ses))}</option>`).join("")}</select>
-   <label>Precio acordado</label><input type="number" name="precioPack" min="1" value="${precioPack(4)}"><label for="v2">Medio de pago</label><select id="v2" name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select>
-   <label for="v3">N° de boleta</label><input id="v3" name="doc">`, f=>{
-    const pl=PACKS[+f.k]; const pk={id:id(),paciente:i,sesiones:pl.ses,precio:pl.precio,inicio:d(0),estado:"Activo"};
-    DB.packs.push(pk);
-    DB.pagos.push({id:id(),paciente:i,pack:pk.id,fecha:d(0),monto:pl.precio,medio:f.medio,doc:f.doc,separacion:null});
-    toast("Pack vendido y pagado");
-  });
- },
+  venderPack(i){
+   abrir(`<h2>Vender pack · ${esc(pac(i).nombre)}</h2><p class="mut">El pack se paga al contratar.</p>
+    <label>Pack</label><select id="v1" name="k">${packOpciones()}</select>
+    <label>Precio acordado (CLP)</label><input id="vprecio" name="precio" type="number" min="1" value="${precioPack(4)}">
+    <label>Medio de pago</label><select name="medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option></select>
+    <label>N° de boleta</label><input name="doc">`,f=>{
+     const m=montoOK(f.precio);if(!m)return 'Precio inválido.';
+     registrarPack(i,Number(f.k),m,f.medio,f.doc);toast('Pack vendido y pagado');
+   });
+   $('#v1').addEventListener('change',e=>$('#vprecio').value=precioPack(Number(e.target.value)));
+  },
  pago(){
   abrir(`<h2>Registrar pago</h2><label for="p1">Paciente</label><select id="p1" name="paciente">${optPac()}</select>
    <label for="p2">Monto (CLP)</label><input id="p2" name="monto" inputmode="numeric" placeholder="41000">
@@ -828,7 +871,7 @@ const ACC = {
 };
 
 document.addEventListener("click",e=>{
-  const fecha=e.target.closest("[data-fecha]");if(fecha){agendaDia=fecha.dataset.fecha;render();return;}
+  const fecha=e.target.closest('[data-fecha]');if(fecha){diaAgenda=fecha.dataset.fecha;render();return;}
   const n=e.target.closest("#nav button"); if(n){vista=n.dataset.v;render();window.scrollTo(0,0);return;}
   const b=e.target.closest("[data-a]"); if(b && ACC[b.dataset.a]) {if(!ready || pending){toast("Espera a que termine la sincronización");return;} const antes=snapshot(); ACC[b.dataset.a](b.dataset.id?+b.dataset.id:undefined); guardarCambios(antes);}
 });
